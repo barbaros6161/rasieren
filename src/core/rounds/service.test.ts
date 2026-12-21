@@ -1,0 +1,295 @@
+import 'fake-indexeddb/auto'
+import * as fc from 'fast-check'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { LIMITS } from '../../config/limits.ts'
+import { blackjackEngine, total, type BlackjackAction, type BlackjackState } from '../../games/blackjack/engine.ts'
+import { crashEngine } from '../../games/crash/engine.ts'
+import { diceEngine } from '../../games/dice/engine.ts'
+import { ENGINES } from '../../games/engines.ts'
+import { hiloEngine } from '../../games/hilo/engine.ts'
+import { minesEngine } from '../../games/mines/engine.ts'
+import { overflowEngine } from '../../games/overflow/engine.ts'
+import { parcoursEngine } from '../../games/parcours/engine.ts'
+import { penaltyEngine } from '../../games/penalty/engine.ts'
+import { rouletteEngine } from '../../games/roulette/engine.ts'
+import { rpsEngine } from '../../games/rps/engine.ts'
+import { towerEngine } from '../../games/tower/engine.ts'
+import type { GameEngine } from '../engine/types.ts'
+import { exportProfile, freeName, importProfile, parseBackup } from '../storage/backup.ts'
+import { ALL_STORES, closeDb, db, writeTx, type Profile } from '../storage/db.ts'
+import {
+  actOnRound, createProfile, currentSeed, deleteProfile, getSeed, listLedger, listProfiles, listRounds, loadOpenRound, loadStats, placeBet, PlayError, replay,
+  resetBalance, rotateSeed, topUp,
+} from './service.ts'
+
+beforeEach(async () => {
+  await writeTx(async (tx) => {
+    for (const name of ALL_STORES) await tx.objectStore(name).clear()
+  })
+})
+
+const fresh = (name = 'Mia'): Promise<Profile> => createProfile(name, 0)
+const load = async (id: string): Promise<Profile> => (await (await db()).get('profiles', id))!
+const code = async (p: Promise<unknown>): Promise<string> => {
+  try {
+    await p
+    return 'ok'
+  } catch (e) {
+    return e instanceof PlayError ? e.code : `unerwartet: ${String(e)}`
+  }
+}
+async function checkBooks(id: string, lastEntryKept = true): Promise<void> {
+  const profile = await load(id)
+  const entries = (await listLedger(id, null, 1e9)).reverse()
+  expect(profile.balance).toBeGreaterThanOrEqual(0)
+  expect(entries.reduce((a, e) => a + e.amount, profile.prunedSum)).toBe(profile.balance)
+  if (lastEntryKept && entries.length > 0) expect(entries.at(-1)!.balanceAfter).toBe(profile.balance)
+}
+
+describe('Wallet', () => {
+  it('startet mit 1.000 und schreibt beliebige Beträge gut', async () => {
+    const p = await fresh()
+    expect(p.balance).toBe(100_000)
+    const { credited } = await topUp(p.id, 123_456_789_00)
+    expect(credited).toBe(123_456_789_00)
+    expect(await code(topUp(p.id, 99))).toBe('rule')
+    await checkBooks(p.id)
+  })
+
+  it('kappt nur am Höchstguthaben und bucht den echten Betrag', async () => {
+    const p = await fresh()
+    const first = await topUp(p.id, Number.MAX_SAFE_INTEGER)
+    expect(first.profile.balance).toBe(LIMITS.maxBalance)
+    expect(first.credited).toBe(LIMITS.maxBalance - 100_000)
+    const second = await topUp(p.id, 100)
+    expect(second.credited).toBe(0)
+    expect(await listLedger(p.id, 'topup', 10)).toHaveLength(1)
+    await checkBooks(p.id)
+  })
+
+  it('setzt auf 1.000 zurück', async () => {
+    const p = await fresh()
+    await topUp(p.id, 5_000)
+    expect((await resetBalance(p.id)).balance).toBe(100_000)
+    await checkBooks(p.id)
+  })
+})
+
+describe('Runden', () => {
+  it('prüft Einsatz, Guthaben und Optionen', async () => {
+    const p = await fresh()
+    const dice = { chance: 5000, direction: 'under' } as const
+    expect(await code(placeBet(p.id, diceEngine, dice, 99))).toBe('stake')
+    expect(await code(placeBet(p.id, diceEngine, dice, 100_001))).toBe('balance')
+    expect(await code(placeBet(p.id, diceEngine, dice, LIMITS.maxStake + 1))).toBe('stake')
+    expect(await code(placeBet(p.id, diceEngine, { chance: 9801, direction: 'under' }, 100))).toBe('rule')
+    expect((await load(p.id)).balance).toBe(100_000)
+    expect((await currentSeed(p.id)).nextNonce).toBe(0)
+  })
+
+  it('zählt die Nonce hoch und bucht gleichzeitige Einsätze sauber', async () => {
+    const p = await fresh()
+    const all = await Promise.all(Array.from({ length: 20 }, () => placeBet(p.id, diceEngine, { chance: 5000, direction: 'over' }, 1_000)))
+    expect(new Set(all.map((r) => r.round.nonce)).size).toBe(20)
+    expect((await currentSeed(p.id)).nextNonce).toBe(20)
+    await checkBooks(p.id)
+    const { days, streaks } = await loadStats(p.id)
+    expect(days[0]).toMatchObject({ rounds: 20, wagered: 20_000 })
+    expect(streaks.find((s) => s.gameId === 'alle')!.maxLoss).toBeGreaterThanOrEqual(0)
+  })
+
+  it('erlaubt nur eine offene Runde je Spiel und sperrt den Seed-Wechsel', async () => {
+    const p = await fresh()
+    const { round } = await placeBet(p.id, minesEngine, { mines: 3 }, 500)
+    expect(await code(placeBet(p.id, minesEngine, { mines: 3 }, 500))).toBe('open-round')
+    expect(await code(rotateSeed(p.id))).toBe('open-round')
+    expect(await code(actOnRound(minesEngine, round.id!, { type: 'cashout' }))).toBe('rule')
+    const open = await loadOpenRound(p.id, minesEngine)
+    const safe = Array.from({ length: 25 }, (_, i) => i).find((i) => !open!.state.positions.includes(i))!
+    await actOnRound(minesEngine, round.id!, { type: 'open', index: safe })
+    const done = await actOnRound(minesEngine, round.id!, { type: 'cashout' })
+    expect(done.round.payout).toBe(560)
+    expect(await code(actOnRound(minesEngine, round.id!, { type: 'cashout' }))).toBe('rule')
+    await checkBooks(p.id)
+  })
+
+  it('berechnet jede Runde nach dem Seed-Wechsel identisch neu', async () => {
+    const p = await fresh()
+    await topUp(p.id, 10_000_000)
+    for (let i = 0; i < 30; i++) await placeBet(p.id, rouletteEngine, { bets: { rot: 100, n7: 50, 'split:0-1': 25 } }, 0)
+    const { old, next } = await rotateSeed(p.id, 'mein seed')
+    expect(old.revealedAt).toBeDefined()
+    expect(next).toMatchObject({ clientSeed: 'mein seed', nextNonce: 0 })
+    expect(await code(rotateSeed(p.id, 'a:b'))).toBe('rule')
+    for (const round of await listRounds(p.id, {}, 100)) {
+      const seed = (await getSeed(round.seedId))!
+      const { state } = replay(ENGINES[round.gameId] as unknown as typeof rouletteEngine, round, seed)
+      expect(rouletteEngine.payout(state)).toBe(round.payout)
+    }
+  })
+})
+
+describe('Wiederaufnahme', () => {
+  type Any = GameEngine<unknown, unknown, unknown>
+  const games: [string, Any, unknown, (state: never) => unknown][] = [
+    ['Mines', minesEngine as unknown as Any, { mines: 3 }, (s: { opened: number[] }) => (s.opened.length >= 4 ? { type: 'cashout' } : { type: 'open', index: s.opened.length * 5 })],
+    ['Turm', towerEngine as unknown as Any, { level: 'leicht' }, (s: { picks: number[] }) => (s.picks.length >= 4 ? { type: 'cashout' } : { type: 'pick', field: s.picks.length % 4 })],
+    ['Schere, Stein, Papier', rpsEngine as unknown as Any, {}, (s: { duels: unknown[]; wins: number }) => (s.wins >= 2 ? { type: 'cashout' } : { type: 'throw', hand: s.duels.length % 3 })],
+    ['Elfmeter', penaltyEngine as unknown as Any, { level: 'leicht' }, (s: { shots: unknown[] }) => (s.shots.length >= 4 ? { type: 'cashout' } : { type: 'shoot', zone: s.shots.length })],
+    ['Überlauf', overflowEngine as unknown as Any, { level: 'leicht' }, (s: { fills: number }) => (s.fills >= 4 ? { type: 'cashout' } : { type: 'fill' })],
+    ['Parcours', parcoursEngine as unknown as Any, { level: 'mittel' }, (s: { steps: number }) => (s.steps >= 5 ? { type: 'cashout' } : { type: 'step' })],
+    ['Höher oder Tiefer', hiloEngine as unknown as Any, {}, (s: { hits: number; skips: number }) => (s.hits >= 3 ? { type: 'cashout' } : s.skips < 2 ? { type: 'skip' } : { type: 'guess', side: 'a' })],
+    ['Blackjack', blackjackEngine as unknown as Any, { seats: [500, 700, 300] }, (s: BlackjackState): BlackjackAction => {
+      if (s.phase === 'insurance') return { type: 'insurance', take: s.seat % 2 === 0 }
+      const hand = s.seats[s.seat]!.hands[s.hand]!
+      if (blackjackEngine.extraStake(s, { type: 'split' }) > 0) return { type: 'split' }
+      const value = total(hand.cards).value
+      if (hand.cards.length === 2 && value >= 9 && value <= 11) return { type: 'double' }
+      return value < 17 ? { type: 'hit' } : { type: 'stand' }
+    }],
+  ]
+
+  it.each(games)('%s: Neuladen nach jeder Aktion ändert nichts', async (_name, engine, options, choose) => {
+    const p = await fresh()
+    await topUp(p.id, 100_000_000)
+    for (let i = 0; i < 25; i++) {
+      let current = await placeBet(p.id, engine, options, 1_000)
+      const seed = (await getSeed(current.round.seedId))!
+      while (!current.finished) {
+        await closeDb() // wie ein Neustart der App
+        const open = (await loadOpenRound(p.id, engine))!
+        expect(open.state).toEqual(current.state)
+        current = await actOnRound(engine, open.round.id!, choose(open.state as never))
+      }
+      // Durchgespielt ohne Neuladen kommt dasselbe heraus
+      expect(replay(engine, current.round, seed).state).toEqual(current.state)
+      expect(engine.payout(current.state)).toBe(current.round.payout)
+      await checkBooks(p.id)
+    }
+  })
+
+  it('Crash: automatischer Ausstieg und Abbruch', async () => {
+    const p = await fresh()
+    for (let i = 0; i < 40; i++) {
+      const { round, state } = await placeBet(p.id, crashEngine, { auto: 150 }, 100, { startedAt: 1 })
+      const done = await actOnRound(crashEngine, round.id!, { type: 'settle' })
+      expect(done.round.payout).toBe(state.crashAt >= 150 ? 150 : 0)
+    }
+    await checkBooks(p.id)
+  })
+})
+
+describe('Geldregel', () => {
+  it('Guthaben wird nie negativ, und die Buchungen ergeben das Guthaben', async () => {
+    const step = fc.oneof(
+      fc.record({ kind: fc.constant('dice' as const), stake: fc.integer({ min: 1, max: 200_000 }), chance: fc.integer({ min: 1, max: 9800 }) }),
+      fc.record({ kind: fc.constant('blackjack' as const), stake: fc.integer({ min: 100, max: 40_000 }), chance: fc.integer({ min: 0, max: 4 }) }),
+      fc.record({ kind: fc.constant('topup' as const), stake: fc.integer({ min: 1, max: 1_000_000 }), chance: fc.constant(0) }),
+      fc.record({ kind: fc.constant('reset' as const), stake: fc.constant(0), chance: fc.constant(0) }),
+    )
+    let n = 0
+    await fc.assert(
+      fc.asyncProperty(fc.array(step, { maxLength: 25 }), async (steps) => {
+        const p = await fresh(`Test ${n++}`)
+        for (const s of steps) {
+          if (s.kind === 'dice') await code(placeBet(p.id, diceEngine, { chance: s.chance, direction: 'under' }, s.stake))
+          else if (s.kind === 'topup') await code(topUp(p.id, s.stake))
+          else if (s.kind === 'reset') await resetBalance(p.id)
+          else {
+            const actions: BlackjackAction[] = [{ type: 'split' }, { type: 'double' }, { type: 'hit' }, { type: 'stand' }, { type: 'stand' }]
+            if ((await code(placeBet(p.id, blackjackEngine, { seats: [s.stake] }, 0))) !== 'ok') continue
+            for (let open = await loadOpenRound(p.id, blackjackEngine); open; open = await loadOpenRound(p.id, blackjackEngine)) {
+              const wanted: BlackjackAction = open.state.phase === 'insurance' ? { type: 'insurance', take: s.chance % 2 === 0 } : actions[s.chance]!
+              const result = await code(actOnRound(blackjackEngine, open.round.id!, wanted))
+              if (result !== 'ok') await code(actOnRound(blackjackEngine, open.round.id!, open.state.phase === 'insurance' ? { type: 'insurance', take: false } : { type: 'stand' }))
+            }
+          }
+          await checkBooks(p.id)
+        }
+        await deleteProfile(p.id)
+      }),
+      { numRuns: 40 },
+    )
+  })
+
+  it('stimmt auch nach dem Löschen alter Runden', async () => {
+    const p = await fresh()
+    await topUp(p.id, 1_000_000_00)
+    // Künstlich an die Grenze bringen, damit der Test nicht 10.500 Runden braucht
+    const { round: open } = await placeBet(p.id, minesEngine, { mines: 1 }, 100)
+    for (let i = 0; i < 30; i++) await placeBet(p.id, diceEngine, { chance: 5000, direction: 'under' }, 777)
+    await writeTx(async (tx) => {
+      const profile = (await tx.objectStore('profiles').get(p.id))!
+      profile.doneRounds = LIMITS.keepRounds + LIMITS.pruneBlock - 1
+      await tx.objectStore('profiles').put(profile)
+    })
+    await placeBet(p.id, diceEngine, { chance: 5000, direction: 'under' }, 777)
+    const left = await listRounds(p.id, {}, 1000)
+    expect(left.length).toBeLessThan(31)
+    expect((await loadOpenRound(p.id, minesEngine))!.round.id).toBe(open.id)
+    expect((await load(p.id)).prunedSum).not.toBe(0)
+    expect((await loadStats(p.id)).days[0]!.rounds).toBe(31)
+    // Der Zähler war künstlich erhöht, deshalb ist hier auch die jüngste Buchung gelöscht
+    await checkBooks(p.id, false)
+  })
+})
+
+describe('Profile und Datensicherung', () => {
+  it('hält Profile getrennt und Namen eindeutig', async () => {
+    const [a, b] = [await fresh('Anna'), await fresh('Ben')]
+    expect(await code(createProfile(' anna ', 1))).toBe('rule')
+    expect(await code(createProfile('   ', 1))).toBe('rule')
+    await placeBet(a.id, diceEngine, { chance: 1, direction: 'under' }, 5_000)
+    expect((await load(b.id)).balance).toBe(100_000)
+    expect(await listRounds(b.id, {}, 10)).toHaveLength(0)
+    await deleteProfile(a.id)
+    expect((await listProfiles()).map((p) => p.name)).toEqual(['Ben'])
+    expect(await listLedger(a.id, null, 10)).toHaveLength(0)
+    expect(await listLedger(b.id, null, 10)).toHaveLength(1)
+  })
+
+  it('stellt ein Profil nach Export, Löschen und Import vollständig wieder her', async () => {
+    const p = await fresh('Zoë')
+    await topUp(p.id, 50_000)
+    for (let i = 0; i < 12; i++) await placeBet(p.id, diceEngine, { chance: 4000, direction: 'over' }, 300)
+    await rotateSeed(p.id)
+    const open = await placeBet(p.id, towerEngine, { level: 'mittel' }, 1_000)
+    const before = { profile: await load(p.id), stats: await loadStats(p.id), rounds: await listRounds(p.id, {}, 99), ledger: await listLedger(p.id, null, 99) }
+    const { json, filename } = await exportProfile(p.id)
+    expect(filename).toMatch(/^rasieren-zo-\d{4}-\d\d-\d\d\.json$/)
+    await deleteProfile(p.id)
+    await fresh('Platzhalter')
+    const restored = await importProfile(parseBackup(json), 'replace')
+    expect(restored).toEqual(before.profile)
+    expect(await loadStats(p.id)).toEqual(before.stats)
+    const strip = <T extends { id?: number }>(list: T[]): unknown[] => list.map(({ id: _i, ...rest }) => ({ ...rest, seedId: 0, roundId: 0 }))
+    expect(strip(await listRounds(p.id, {}, 99))).toEqual(strip(before.rounds))
+    expect(strip(await listLedger(p.id, null, 99))).toEqual(strip(before.ledger))
+    expect((await loadOpenRound(p.id, towerEngine))!.state).toEqual(open.state)
+    await checkBooks(p.id)
+  })
+
+  it('legt bei Bedarf ein zweites Profil mit neuem Namen an', async () => {
+    const p = await fresh('Mia')
+    const data = parseBackup((await exportProfile(p.id)).json)
+    expect(await code(importProfile(data, 'new'))).toBe('rule')
+    const copy = await importProfile(data, 'new', freeName('Mia', ['Mia']))
+    expect(copy).toMatchObject({ name: 'Mia 2', balance: 100_000 })
+    expect(copy.id).not.toBe(p.id)
+    await topUp(copy.id, 500)
+    expect((await load(p.id)).balance).toBe(100_000)
+    expect(freeName('12345678901234567890', ['12345678901234567890'])).toBe('123456789012345678 2')
+  })
+
+  it('lehnt defekte Dateien ab, ohne etwas zu ändern', async () => {
+    const p = await fresh()
+    const { json } = await exportProfile(p.id)
+    const reject = (text: string): void => expect(() => parseBackup(text)).toThrow(PlayError)
+    reject('')
+    reject('{}')
+    reject(json.replace('"balance":100000', '"balance":999999'))
+    reject(json.slice(0, -10))
+    reject(json.replace('"version":1', '"version":2'))
+    expect(await listProfiles()).toHaveLength(1)
+  })
+})

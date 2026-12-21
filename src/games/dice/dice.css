@@ -1,0 +1,16 @@
+.dice { display: grid; align-content: center; justify-items: center; gap: 4px; padding: 20px 26px; }
+.dice-zahl { font: 700 clamp(68px, 23vw, 128px) / 1 'Barlow Condensed', sans-serif; letter-spacing: -0.01em; }
+.dice-text { color: var(--text-leise); font-weight: 550; margin-bottom: 26px; }
+.dice-klinge { position: relative; width: 100%; max-width: 620px; padding-top: 18px; }
+.dice-schiene { position: absolute; left: 0; right: 0; top: 33px; height: 14px; border-radius: 3px; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.dice-klinge[data-richtung='under'] .dice-schiene { background: linear-gradient(90deg, var(--akzent) var(--kante), #46545f var(--kante)); }
+.dice-klinge[data-richtung='over'] .dice-schiene { background: linear-gradient(90deg, #46545f var(--kante), var(--akzent) var(--kante)); }
+.dice-klinge input[type='range'] { position: relative; }
+.dice-klinge input[type='range']::-webkit-slider-runnable-track { background: transparent; }
+.dice-klinge input[type='range']::-moz-range-track { background: transparent; }
+.dice-treffer { position: absolute; inset: 0; pointer-events: none; }
+.dice-treffer i { position: absolute; left: -6px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+.dice-treffer i::after { content: ''; position: absolute; left: 5px; top: 14px; width: 2px; height: 28px; background: currentColor; }
+.dice-treffer.gewinn i { background: var(--gewinn); }
+.dice-treffer.verlust i { background: var(--verlust); }
+.dice-skala { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-leise); }

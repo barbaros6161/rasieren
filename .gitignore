@@ -1,0 +1,12 @@
+node_modules
+dist
+dev-dist
+coverage
+test-results
+playwright-report
+.env*
+*.local
+.DS_Store
+# exportierte Spielstände und interne Spezifikation bleiben lokal
+rasieren-*.json
+SPEC.md

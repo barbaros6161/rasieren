@@ -1,0 +1,50 @@
+.leiter-hud { display: flex; justify-content: space-between; align-items: end; gap: 10px; padding: 10px 14px 0; font-size: 14px; }
+.leiter-hud span { display: grid; line-height: 1.2; }
+.leiter-hud span:last-child { text-align: right; }
+.leiter-hud small { color: var(--text-leise); font-size: 12px; }
+.leiter-hud b { font-size: 17px; font-weight: 650; }
+.leiter-hud .leiter-notiz { color: var(--text-leise); font-size: 13px; text-align: center; }
+
+/* Spielkarten */
+.spielkarte { position: relative; width: var(--kw, 56px); height: calc(var(--kw, 56px) * 1.4); border-radius: calc(var(--kw, 56px) * 0.09); background: linear-gradient(155deg, #fbfdfe, #dde6ee); color: #17202a; box-shadow: 0 2px 6px rgb(0 0 0 / 0.4); flex: none; user-select: none; -webkit-user-select: none; }
+.spielkarte.rot { color: #c0323b; }
+.spielkarte b { position: absolute; left: 9%; top: 4%; font: 700 calc(var(--kw, 56px) * 0.4) / 1 'Barlow Condensed', sans-serif; }
+.spielkarte svg { position: absolute; }
+.spielkarte .klein-farbe { left: 10%; top: 37%; width: 22%; }
+.spielkarte .gross-farbe { right: 8%; bottom: 7%; width: 52%; }
+.spielkarte.ruecken { background: repeating-linear-gradient(135deg, #2f7f9f 0 4px, #276a86 4px 8px); box-shadow: inset 0 0 0 calc(var(--kw, 56px) * 0.07) #dfe9f1, 0 2px 6px rgb(0 0 0 / 0.4); }
+.spielkarte.neu { animation: karte-an 220ms var(--aus) backwards; }
+@keyframes karte-an { from { transform: translate(40px, -46px) rotate(9deg); opacity: 0; } }
+
+/* Slots */
+.automat { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.walzen { align-self: center; justify-self: center; display: grid; grid-template-columns: repeat(var(--walzen), minmax(0, 1fr)); gap: var(--luecke, 5px); position: relative; }
+.walze { position: relative; overflow: hidden; border-radius: 5px; background: var(--walze, rgb(255 255 255 / 0.04)); }
+.walze-inhalt, .walze-band { display: grid; }
+.zelle { aspect-ratio: 1; display: grid; place-items: center; padding: 5%; transition: opacity 160ms; }
+.zelle svg { width: 100%; height: 100%; }
+.walze-band { position: absolute; inset: 0 0 auto; animation: walze-dreht 380ms linear infinite; filter: blur(0.6px); }
+@keyframes walze-dreht { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+.walze.haelt .walze-inhalt { animation: walze-haelt 240ms cubic-bezier(0.2, 1.3, 0.4, 1); }
+@keyframes walze-haelt { from { transform: translateY(-14%); } }
+.walze.dreht .walze-inhalt { visibility: hidden; }
+.walzen.wertung .zelle:not(.treffer) { opacity: 0.32; }
+.zelle.treffer svg { animation: treffer 620ms var(--aus) infinite alternate; }
+@keyframes treffer { to { transform: scale(1.09); } }
+.zelle.weg svg { animation: weg 220ms ease-in forwards; }
+@keyframes weg { to { transform: scale(0.4); opacity: 0; } }
+.zelle.faellt svg { animation: faellt 260ms var(--aus) backwards; }
+@keyframes faellt { from { transform: translateY(-160%); opacity: 0; } }
+.linien { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.linien polyline { fill: none; stroke: var(--linienfarbe, var(--akzent)); stroke-width: 3px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: 0.8; }
+.automat-kopf, .automat-fuss { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 6px 14px; font-size: 14px; font-weight: 600; }
+.automat-fuss { justify-content: center; text-align: center; min-height: 44px; }
+
+.grossgewinn { position: absolute; inset: 0; z-index: 10; display: grid; place-content: center; justify-items: center; gap: 4px; text-align: center; background: rgb(6 9 12 / 0.86); animation: einblenden 200ms ease-out; width: 100%; }
+.grossgewinn .display { font-size: 25px; color: var(--text); }
+.grossgewinn b { font: 700 clamp(44px, 15vw, 82px) / 1 'Barlow Condensed', sans-serif; color: var(--gewinn); }
+.grossgewinn small { color: var(--text-leise); margin-top: 10px; }
+.gewinnplan { display: grid; gap: 2px; }
+.gewinnplan li { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--linie); }
+.gewinnplan svg { width: 38px; height: 38px; }
+.linienplan { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }

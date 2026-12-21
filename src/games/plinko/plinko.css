@@ -1,0 +1,11 @@
+.plinko { display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: 8px 8px 12px; width: 100%; max-width: 720px; justify-self: center; position: relative; }
+.plinko canvas { position: absolute; inset: 8px 8px 44px; width: calc(100% - 16px); height: calc(100% - 52px); }
+.plinko-faecher { grid-row: 2; display: flex; gap: 2px; height: 28px; }
+.plinko-faecher li {
+  flex: 1; min-width: 0; display: grid; place-items: center; border-radius: 3px; font: 600 14px/1 'Barlow Condensed', sans-serif;
+  background: color-mix(in oklab, var(--akzent) var(--stufe), #46545f); color: var(--auf-akzent);
+}
+.plinko-faecher[data-reihen='16'] li { font-size: 11.5px; letter-spacing: -0.02em; }
+.plinko-faecher li.getroffen { animation: fach 260ms var(--aus); }
+@keyframes fach { 35% { transform: translateY(6px); } }
+@media (min-width: 1024px) { .plinko-faecher li { font-size: 16px !important; } }
