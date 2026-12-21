@@ -46,6 +46,8 @@ interface FrameProps {
   totalStake?: number
   /** Nur bei Spielen mit eigenen Wetten: Tasten A und D ändern alle Wetten um -50 oder +100 Prozent */
   onScale?: (percent: number) => void
+  /** Zusätzlicher Bereich unter dem Hauptknopf */
+  below?: ReactNode
 }
 
 const StepField = ({ label, value, onChange, disabled }: { label: string; value: Step; onChange: (s: Step) => void; disabled: boolean }) => (
@@ -207,6 +209,7 @@ export function GameFrame(p: FrameProps) {
             {main.sub && <small className="num">{main.sub}</small>}
           </button>
         </div>
+        {p.below}
       </div>
 
       {sheet === 'info' && (

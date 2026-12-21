@@ -6,6 +6,7 @@ import { LIMITS } from '../../config/limits.ts'
 import { formatAmount } from '../../core/money/money.ts'
 import { createProfile, deleteProfile, updateProfile } from '../../core/rounds/service.ts'
 import type { Profile } from '../../core/storage/db.ts'
+import { forgetPrefs } from '../../games/shared/prefs.ts'
 import { Avatar, AVATARS } from '../../ui/Avatar.tsx'
 import { Sheet } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
@@ -72,6 +73,7 @@ function EditSheet({ profile, onClose }: { profile: Profile; onClose: () => void
             onClick={async () => {
               try {
                 await deleteProfile(profile.id)
+                forgetPrefs(profile.id)
                 if (useApp.getState().profile?.id === profile.id) await activateProfile(null)
                 await refreshProfiles()
                 toast(`${profile.name} wurde gelöscht.`)
