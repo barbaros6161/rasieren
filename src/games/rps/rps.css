@@ -19,7 +19,7 @@
 @keyframes rps-auf { from { transform: scale(0.72); opacity: 0; } }
 .geschlagen .rps-hand { transform: scale(0.88); opacity: 0.5; }
 .vorn .rps-hand { transform: scale(1.06); }
-.holt-aus .rps-hand { animation: rps-schwung 180ms ease-in-out 2; }
+.holt-aus .rps-hand { animation: rps-schwung var(--schwung, 180ms) ease-in-out 2; }
 .holt-aus .rps-seite:nth-child(2) .rps-hand { animation-name: rps-schwung-rechts; }
 @keyframes rps-schwung { 45% { transform: translateY(-13%) rotate(-10deg); } }
 @keyframes rps-schwung-rechts { 45% { transform: translateY(-13%) rotate(10deg); } }

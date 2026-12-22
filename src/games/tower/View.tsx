@@ -1,8 +1,9 @@
+import { BRAND } from '../../config/brand.ts'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { play } from '../../core/audio/audio.ts'
 import { formatAmount, formatMult } from '../../core/money/money.ts'
 import { GameFrame } from '../shared/GameFrame.tsx'
-import { LadderHud, ladderMain, LevelPicker } from '../shared/ladder.tsx'
+import { LadderHud, ladderMain, LevelPicker, Summary } from '../shared/ladder.tsx'
 import { useGame } from '../shared/useGame.ts'
 import { TOWER_FLOORS, TOWER_RULES, towerEngine, towerMult, type TowerAction, type TowerOptions, type TowerState, type TowerView } from './engine.ts'
 import './tower.css'
@@ -26,7 +27,8 @@ export default function View() {
       setCleared(false)
       if (action?.type === 'pick') play(next.status === 'lost' ? 'crash' : 'reveal')
       if (action && next.status === 'won') play('cash')
-      if (game.auto.running) await clock.wait(170, 0)
+      // In einer Serie teilen sich alle Etagen die Zeit einer Runde
+      if (game.auto.running) await clock.wait(Math.min(170, 900 / Math.max(1, chosen.length)), 0)
       if (next.status === 'lost') await clock.wait(280, 60)
     },
     autoAction: (v) => {
@@ -97,8 +99,8 @@ export default function View() {
             <Summary left={['Auswahl', chosen.length === 0 ? 'Noch leer' : chosen.length === 1 ? '1 Etage' : `${chosen.length} Etagen`]} right={['Zahlt', chosen.length === 0 ? '–' : formatMult(towerMult(o.level, chosen.length))]} />
           ) : round?.safe && last ? (
             lost
-              ? <Summary tone="verlust" left={['Verloren', `Falle in Etage ${picks.length}`]} right={['Auszahlung', `${formatAmount(0)} KLG`]} />
-              : <Summary tone="gewinn" left={['Gewonnen', formatMult(last.mult)]} right={['Auszahlung', `+${formatAmount(last.payout)} KLG`]} />
+              ? <Summary tone="verlust" left={['Verloren', `Falle in Etage ${picks.length}`]} right={['Auszahlung', `${formatAmount(0)} ${BRAND.coinCode}`]} />
+              : <Summary tone="gewinn" left={['Gewonnen', formatMult(last.mult)]} right={['Auszahlung', `+${formatAmount(last.payout)} ${BRAND.coinCode}`]} />
           ) : (
             <LadderHud mult={round?.mult ?? 0} nextMult={round ? round.nextMult : towerMult(o.level, 1)} note={round ? `Etage ${climbed} von ${TOWER_FLOORS}` : `${TOWER_FLOORS} Etagen`} />
           )}
@@ -146,15 +148,5 @@ export default function View() {
         </div>
       }
     />
-  )
-}
-
-/** Kopfzeile für Vorauswahl und Rundenende, gleich hoch wie die laufende Anzeige */
-function Summary({ left, right, tone = '' }: { left: [string, string]; right: [string, string]; tone?: string }) {
-  return (
-    <p className="leiter-hud num">
-      <span><small>{left[0]}</small><b className={tone}>{left[1]}</b></span>
-      <span><small>{right[0]}</small><b className={tone === 'gewinn' ? tone : ''}>{right[1]}</b></span>
-    </p>
   )
 }

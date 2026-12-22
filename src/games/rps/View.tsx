@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { announce } from '../../app/store.ts'
 import { play } from '../../core/audio/audio.ts'
 import { formatMult } from '../../core/money/money.ts'
@@ -49,6 +49,8 @@ function Side({ name, hand, round, state }: { name: string; hand: Hand | null; r
 export default function View() {
   /** Meine Hand, solange beide ausholen */
   const [swing, setSwing] = useState<Hand | null>(null)
+  /** Dauer eines Schwungs in Millisekunden */
+  const [pace, setPace] = useState(180)
   const [sequence, setSequence] = useState<Hand[]>([])
   const [goal, setGoal] = useState(1)
   /** Beendete Runde, die nach einer Änderung der Folge nicht mehr gezeigt wird */
@@ -59,12 +61,16 @@ export default function View() {
       if (action?.type === 'cashout') play('cash')
       if (action?.type !== 'throw') return
       setSwing(action.hand)
-      await clock.wait(360, 60)
+      // In einer Serie teilen sich alle Hände die Zeit einer Runde. Viele Unentschieden laufen ganz schnell durch.
+      const auto = game.auto.running
+      const step = !auto ? 500 : next.duels.length > goal * 2 ? 40 : Math.min(500, 450 / goal)
+      setPace(step * 0.36)
+      await clock.wait(step * 0.72, auto ? 0 : 60)
       setSwing(null)
       const d = next.duels.at(-1)!
       play(d.result === 'win' ? 'reveal' : d.result === 'draw' ? 'tick' : 'crash')
       if (!finished) announce(`Gegner zeigt ${HAND_LABEL[d.theirs]}. ${VERDICT[d.result].label}, ${next.wins} Siege.`)
-      await clock.wait(d.result === 'loss' ? 220 : 140, 30)
+      await clock.wait(d.result === 'loss' ? 220 : step * 0.28, auto ? 0 : 30)
     },
     autoAction: (v) => (v.wins >= goal ? { type: 'cashout' } : { type: 'throw', hand: sequence[v.duels.length % sequence.length]! }),
   })
@@ -117,7 +123,7 @@ export default function View() {
             nextMult={running ? view.nextMult : rpsMult(1)}
             note={view ? `${view.wins} von ${auto.running ? goal : RPS_MAX_WINS} Siegen` : undefined}
           />
-          <div className={`rps-arena ${swing === null ? '' : 'holt-aus'}`}>
+          <div className={`rps-arena ${swing === null ? '' : 'holt-aus'}`} style={{ '--schwung': `${pace}ms` } as CSSProperties}>
             <Side name="Du" hand={swing ?? last?.mine ?? null} round={round} state={last ? { win: 'vorn', draw: 'gleich', loss: 'geschlagen' }[last.result] : ''} />
             <Side name="Gegner" hand={last?.theirs ?? null} round={round} state={last ? { win: 'geschlagen', draw: 'gleich', loss: 'vorn' }[last.result] : ''} />
             <ResultBadge result={current && !running ? game.last : null} />

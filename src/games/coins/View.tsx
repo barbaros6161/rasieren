@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useRef, useState, type CSSProperties } from 'react'
 import { play } from '../../core/audio/audio.ts'
 import { binomial } from '../../core/engine/math.ts'
@@ -86,7 +87,7 @@ export default function View() {
       id="muenzwurf"
       locked={locked}
       stake={{ value: game.stake, onChange: game.setStake }}
-      main={{ label: 'Setzen', sub: `Zahlt ${formatAmount(payoutFor(game.stake, mult))} KLG`, kind: 'bet', disabled: game.status !== 'idle', onPress: () => void game.bet() }}
+      main={{ label: 'Setzen', sub: `Zahlt ${formatAmount(payoutFor(game.stake, mult))} ${BRAND.coinCode}`, kind: 'bet', disabled: game.status !== 'idle', onPress: () => void game.bet() }}
       auto={game.auto}
       recent={game.recent}
       onSkip={game.skip}
@@ -104,7 +105,7 @@ export default function View() {
           <p className="coins-text num">
             {result
               ? result.payout > 0
-                ? <><b className="gewinn">Gewonnen</b> {formatMult(result.mult)}, <span className="gewinn">+{formatAmount(result.payout)} KLG</span></>
+                ? <><b className="gewinn">Gewonnen</b> {formatMult(result.mult)}, <span className="gewinn">+{formatAmount(result.payout)} {BRAND.coinCode}</span></>
                 : <><b className="verlust">Verloren</b>, {o.count === 1 ? `„${SIDE_LABEL[toss!.coins[0]!]}“ liegt oben` : `${o.min - matches === 1 ? 'eine Münze' : `${o.min - matches} Münzen`} zu wenig`}</>
               : toss
                 ? o.count === 1 ? 'Die Münze fällt …' : 'Die Münzen fallen …'

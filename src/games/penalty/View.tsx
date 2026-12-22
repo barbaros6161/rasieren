@@ -37,13 +37,16 @@ export default function View() {
       play('tick')
       // Ohne Bewegung stünde das Ergebnis schon im Tor, bevor die Wartezeit um ist
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) clock.skip()
-      setFlight(clock.turbo ? 'fliegt schnell' : 'fliegt')
-      await clock.wait(400, 70)
+      // In einer Serie teilen sich alle Schüsse die Zeit einer Runde
+      const auto = game.auto.running
+      const step = auto ? Math.min(540, 1000 / plan.length) : 540
+      setFlight({ ms: clock.turbo ? 70 : step * 0.74 })
+      await clock.wait(step * 0.74, auto ? 0 : 70)
       setFlight(null)
       const shot = next.shots.at(-1)!
       play(shot.goal ? 'reveal' : 'crash')
       if (!finished) announce(`${shotText(shot)}. ${next.goals} von ${PENALTY_SHOTS}.`)
-      await clock.wait(shot.goal ? 140 : 220, 30)
+      await clock.wait(shot.goal ? step * 0.26 : 220, auto ? 0 : 30)
     },
     autoAction: (v) => (v.shots.length < plan.length ? { type: 'shoot', zone: plan[v.shots.length]! } : { type: 'cashout' }),
   })

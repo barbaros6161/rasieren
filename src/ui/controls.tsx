@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { countSheet } from '../app/store.ts'
 import { BRAND } from '../config/brand.ts'
 import { LIMITS } from '../config/limits.ts'
 import { clamp, parseDecimal, toInput } from '../core/money/money.ts'
 import { Icon } from './Icon.tsx'
+import { Toasts } from './Toasts.tsx'
 
 interface DecimalProps {
   label: ReactNode
@@ -15,16 +17,20 @@ interface DecimalProps {
   disabled?: boolean
   extra?: ReactNode
   hint?: ReactNode
+  /** Meldet, ob gerade kein gültiger Wert im Feld steht */
+  onEmpty?: (empty: boolean) => void
 }
 
 /** Dezimaleingabe mit Komma oder Punkt. Der Wert bleibt immer eine Ganzzahl in kleinsten Einheiten. */
-export function DecimalField({ label, value, onChange, min, max, unit, digits = 2, disabled, extra, hint }: DecimalProps) {
+export function DecimalField({ label, value, onChange, min, max, unit, digits = 2, disabled, extra, hint, onEmpty }: DecimalProps) {
   const id = useId()
   const [text, setText] = useState<string | null>(null)
-  const commit = (raw: string): void => {
+  // Wird das Feld geleert, gilt wieder der Wert von vorher und nicht der letzte Rest der Eingabe
+  const before = useRef(value)
+  const accept = (raw: string): void => {
     const parsed = parseDecimal(raw, digits)
-    if (parsed !== null) onChange(clamp(parsed, min, max))
-    setText(null)
+    onChange(parsed === null ? before.current : clamp(parsed, min, max))
+    onEmpty?.(parsed === null)
   }
   return (
     <div className="feld">
@@ -42,16 +48,20 @@ export function DecimalField({ label, value, onChange, min, max, unit, digits = 
           disabled={disabled}
           value={text ?? toInput(value, digits)}
           onFocus={(e) => {
+            before.current = value
             setText(toInput(value, digits))
             const input = e.currentTarget
             requestAnimationFrame(() => input.select())
           }}
           onChange={(e) => {
             setText(e.target.value)
-            const parsed = parseDecimal(e.target.value, digits)
-            if (parsed !== null) onChange(clamp(parsed, min, max))
+            accept(e.target.value)
           }}
-          onBlur={(e) => commit(e.target.value)}
+          onBlur={(e) => {
+            accept(e.target.value)
+            onEmpty?.(false)
+            setText(null)
+          }}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         />
         {unit && <span className="einheit">{unit}</span>}
@@ -61,8 +71,8 @@ export function DecimalField({ label, value, onChange, min, max, unit, digits = 
   )
 }
 
-/** Einsatz mit ½, 2× und Max */
-export function StakeField({ value, onChange, balance, disabled, label = 'Einsatz' }: { value: number; onChange: (v: number) => void; balance: number; disabled?: boolean; label?: string }) {
+/** Einsatz mit ½, 2× und Max. available ist das Guthaben, das für diesen Einsatz noch frei ist. */
+export function StakeField({ value, onChange, available, disabled, label = 'Einsatz' }: { value: number; onChange: (v: number) => void; available: number; disabled?: boolean; label?: string }) {
   const change = (v: number): void => onChange(clamp(v, LIMITS.minStake, LIMITS.maxStake))
   return (
     <DecimalField
@@ -77,7 +87,7 @@ export function StakeField({ value, onChange, balance, disabled, label = 'Einsat
         <>
           <button type="button" disabled={disabled} onClick={() => change(Math.floor(value / 2))} aria-label="Einsatz halbieren">½</button>
           <button type="button" disabled={disabled} onClick={() => change(value * 2)} aria-label="Einsatz verdoppeln">2×</button>
-          <button type="button" disabled={disabled} onClick={() => change(balance)} aria-label="Höchster möglicher Einsatz">Max</button>
+          <button type="button" disabled={disabled} onClick={() => change(available)} aria-label="Höchster möglicher Einsatz">Max</button>
         </>
       }
     />
@@ -155,8 +165,15 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   const id = useId()
   useEffect(() => {
     const dialog = ref.current!
+    const opener = document.activeElement
     if (!dialog.open) dialog.showModal()
-    return () => dialog.close()
+    countSheet(1)
+    return () => {
+      dialog.close()
+      countSheet(-1)
+      // React hat den Dialog schon entfernt, der Browser gibt den Fokus deshalb nicht selbst zurück
+      if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) opener.focus({ preventScroll: true })
+    }
   }, [])
   return (
     <dialog
@@ -171,6 +188,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         <button type="button" className="symbolknopf" onClick={onClose} aria-label="Schließen"><Icon name="close" /></button>
       </div>
       <div className="blatt-inhalt">{children}</div>
+      <Toasts inSheet />
     </dialog>
   )
 }

@@ -1,10 +1,12 @@
+import { BRAND } from '../../config/brand.ts'
 import { create } from 'zustand'
-import { setPlaying, showError, syncProfile, toast, useApp } from '../../app/store.ts'
+import { noteCapped, refreshProfiles, setPlaying, showError, syncProfile, toast, useApp } from '../../app/store.ts'
 import { play } from '../../core/audio/audio.ts'
 import { afterRound, STOP_TEXT, type StopReason } from '../../core/autobet/autobet.ts'
 import { formatMult, formatSigned } from '../../core/money/money.ts'
-import { actOnRound, loadOpenRound, placeBet, PlayError } from '../../core/rounds/service.ts'
-import { prefKey, readAuto, readStake, usePrefs, writeStake } from '../shared/prefs.ts'
+import { actOnRound, getRound, getSeed, latestRounds, loadOpenRound, outcomeOf, placeBet, PlayError, replay } from '../../core/rounds/service.ts'
+import type { Round } from '../../core/storage/db.ts'
+import { holdPrefs, prefKey, readAuto, readStake, releasePrefs, usePrefs, writeStake } from '../shared/prefs.ts'
 import { celebrate, toResult, type PlayResult } from '../shared/useGame.ts'
 import { createBots, type Bot } from './bots.ts'
 import { crashEngine, crashTime, crashValue, CRASH_MIN, type CrashAction, type CrashOptions } from './engine.ts'
@@ -13,6 +15,8 @@ import { randomCrashPoint } from './random.ts'
 export const BETTING_MS = 6000
 const PAUSE_BOTS = 3000
 const PAUSE_ALONE = 1300
+/** Abstand, in dem eine gescheiterte Abrechnung wiederholt wird */
+const RETRY_MS = 1000
 
 export interface OwnRound {
   id: number
@@ -21,6 +25,8 @@ export interface OwnRound {
   exit: number | null
   payout: number
   done: boolean
+  /** Gehört zu einer Serie und zählt dort mit, auch wenn sie inzwischen gestoppt ist */
+  series: boolean
 }
 interface CrashStore {
   /** idle: wartet, betting: Einsatzphase, running: steigt, crashed: abgebrochen */
@@ -58,6 +64,10 @@ let visible = false
 let target = 0
 let until = 0
 let settling = false
+/** Gescheiterte Abrechnung. Ein Ausstieg von Hand behält beim nächsten Versuch seinen Stand. */
+let retry: { action: CrashAction; at: number } | null = null
+/** Zählt jede Anmeldung. Verspätete Antworten aus einer früheren werden verworfen. */
+let session = 0
 let baseStake = 0
 let counter = 0
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -68,13 +78,19 @@ const withBots = (): boolean => useApp.getState().profile?.settings.bots ?? fals
 const ownOpen = (): boolean => get().own?.done === false
 const active = (): boolean => visible && !document.hidden
 
-useCrash.subscribe((s) => {
+const showPlaying = (s: CrashStore): void => {
   if (visible) setPlaying(s.own?.done === false || s.series.running || s.queued)
-})
+}
+useCrash.subscribe(showPlaying)
 
 function plan(ms: number): void {
   clearTimeout(timer)
   timer = setTimeout(advance, Math.min(Math.max(ms, 0) + 1, 2 ** 31 - 1))
+}
+
+/** Rechnet die eigene Runde ab, nach einem Fehler erst mit etwas Abstand wieder */
+function settle(): void {
+  if (!settling && (!retry || Date.now() >= retry.at)) void act(retry?.action ?? { type: 'settle' })
 }
 
 /** Bringt den Ablauf auf den Stand der Systemzeit. Darf jederzeit und mehrfach aufgerufen werden. */
@@ -97,13 +113,17 @@ function advance(): void {
     const end = s.startAt + crashTime(target + 1)
     const autoAt = auto !== null && auto <= target ? s.startAt + crashTime(auto) : Infinity
     const exitAt = s.startAt + crashTime(CRASH_MIN)
-    if (open && (now >= autoAt || now >= end)) void act({ type: 'settle' })
+    if (open && (retry || now >= autoAt || now >= end)) settle()
     if (now >= end) return crash()
     if (!s.exitable && now >= exitAt) set({ exitable: true })
-    return plan(Math.min(end, autoAt > now ? autoAt : end, s.exitable || now >= exitAt ? end : exitAt) - now)
+    return plan(Math.min(...[end, autoAt, exitAt, retry?.at ?? end].filter((t) => t > now)) - now)
   }
   if (s.phase === 'crashed') {
-    if (ownOpen()) return // Abrechnung läuft noch
+    if (ownOpen()) {
+      settle()
+      if (!settling && retry) plan(retry.at - now)
+      return // sonst geht es nach der Abrechnung weiter
+    }
     if (now < until) return plan(until - now)
     if (!active()) set({ phase: 'idle' })
     else if (withBots()) openBetting()
@@ -121,7 +141,7 @@ function crash(): void {
   set((s) => ({ phase: 'crashed', crashPoint: target, recent: [entry, ...s.recent].slice(0, 10) }))
   until = Date.now() + (withBots() ? PAUSE_BOTS : PAUSE_ALONE)
   if (active()) play('crash')
-  plan(until - Date.now())
+  plan(Math.min(until, retry?.at ?? until) - Date.now())
 }
 
 function openBetting(): void {
@@ -141,22 +161,23 @@ function bookNow(): Promise<void> {
 
 async function book(startedAt: number): Promise<void> {
   if (!profileId || get().booking) return
-  const owner = profileId
+  const mine = session
+  const series = get().series.running
   set({ booking: true, queued: false })
   play('bet')
   try {
-    const { round, state, profile } = await placeBet(owner, crashEngine, options(), readStake(key()), { startedAt })
+    const { round, state, profile } = await placeBet(profileId, crashEngine, options(), readStake(key()), { startedAt })
     syncProfile(profile)
-    if (profileId !== owner) return // Profil gewechselt: Die Runde wird beim nächsten Aktivieren abgerechnet
+    if (session !== mine) return // Profil gewechselt: Die Runde wird beim nächsten Aktivieren abgerechnet
     target = state.crashAt
-    set({ own: { id: round.id!, stake: round.stake, auto: state.auto, exit: null, payout: 0, done: false } })
+    set({ own: { id: round.id!, stake: round.stake, auto: state.auto, exit: null, payout: 0, done: false, series } })
   } catch (error) {
-    if (profileId !== owner) return
+    if (session !== mine) return
     if (get().series.running) stopSeries(error instanceof PlayError && error.code === 'balance' ? 'balance' : 'error')
     else showError(error)
     if (!withBots()) set({ phase: 'idle' })
   } finally {
-    if (profileId === owner) {
+    if (session === mine) {
       set({ booking: false })
       advance()
     }
@@ -166,27 +187,65 @@ async function book(startedAt: number): Promise<void> {
 async function act(action: CrashAction): Promise<void> {
   const own = get().own
   if (!own || own.done || settling) return
-  const owner = profileId
+  const mine = session
   settling = true
   try {
-    const { round, state, profile } = await actOnRound(crashEngine, own.id, action)
+    const { round, state, profile, credited } = await actOnRound(crashEngine, own.id, action)
     syncProfile(profile)
-    if (profileId !== owner) return
-    set({ own: { ...own, exit: state.exit, payout: round.payout, done: true } })
-    const result = toResult(round)
+    if (session !== mine) return
+    noteCapped(round.payout, credited)
+    const result = conclude(own, round, state.exit)
     if (active()) {
       if (action.type === 'cashout' || state.exit !== null) play('cash')
       celebrate(result)
-    } else toast(`Crash: ${state.exit === null ? 'verloren' : `ausgestiegen bei ${formatMult(result.mult)}`}, ${formatSigned(result.payout - result.stake)} KLG`, result.outcome === 'win' ? 'win' : 'info')
-    countSeries(result)
+    } else toast(`Crash: ${state.exit === null ? 'verloren' : `ausgestiegen bei ${formatMult(result.mult)}`}, ${formatSigned(result.payout - result.stake)} ${BRAND.coinCode}`, result.outcome === 'win' ? 'win' : 'info')
     // Allein gibt es nach dem Ausstieg nichts mehr abzuwarten
     if (get().phase === 'running' && state.exit !== null && !withBots()) crash()
   } catch (error) {
-    showError(error)
+    if (session === mine) await recover(own, action, error).catch(showError)
   } finally {
-    settling = false
-    if (profileId === owner) advance()
+    if (session === mine) {
+      settling = false
+      advance()
+    }
   }
+}
+
+/** Übernimmt das gespeicherte Ergebnis in Anzeige, Ergebnisleiste und Serie */
+function conclude(own: OwnRound, round: Round, exit: number | null): PlayResult {
+  retry = null
+  const result = toResult(round)
+  set((s) => ({
+    own: { ...own, exit, payout: round.payout, done: true },
+    // Der Abbruch kann vor dem Ende der Buchung gezeigt worden sein
+    recent: s.phase === 'crashed' ? s.recent.map((r, i) => (i === 0 ? { ...r, outcome: result.outcome } : r)) : s.recent,
+  }))
+  countSeries(own, result)
+  return result
+}
+
+/** Nach einem Fehler entscheidet der gespeicherte Stand, wie es weitergeht */
+async function recover(own: OwnRound, action: CrashAction, error: unknown): Promise<void> {
+  const mine = session
+  const again = retry !== null
+  // Eine abgelehnte Eingabe wird nicht wiederholt, die Runde läuft einfach weiter
+  retry = error instanceof PlayError && action.type === 'cashout' ? null : { action, at: Date.now() + RETRY_MS }
+  const saved = await getRound(own.id).catch(() => 'unknown' as const)
+  if (session !== mine) return
+  if (saved === 'unknown' || saved?.status === 'open') {
+    if (!again) toast('Die Abrechnung hat nicht geklappt. Sie wird gleich wiederholt.', 'error')
+    return
+  }
+  // Schon erledigt, etwa in einem anderen Fenster, oder gelöscht
+  const seed = saved && (await getSeed(saved.seedId))
+  if (session !== mine) return
+  if (saved && seed) conclude(own, saved, replay(crashEngine, saved, seed).state.exit)
+  else {
+    retry = null
+    stopSeries('error')
+    set({ own: null })
+  }
+  await refreshProfiles()
 }
 
 // ---------- Bedienung ----------
@@ -210,6 +269,7 @@ export const setCrashMode = (mode: CrashStore['mode']): void => set({ mode })
 export function startSeries(): void {
   if (get().series.running || get().queued || ownOpen() || options().auto === null) return
   baseStake = readStake(key())
+  holdPrefs(key())
   set({ series: { running: true, played: 0, net: 0 }, mode: 'auto' })
   const s = get()
   if (s.phase === 'betting' && !s.own) void book(s.startAt)
@@ -220,15 +280,17 @@ export function stopSeries(reason: StopReason): void {
   const { series } = get()
   if (!series.running) return
   set({ series: { ...series, running: false } })
+  releasePrefs(key())
   writeStake(key(), baseStake)
-  if (reason !== 'user' && reason !== 'left') toast(`${STOP_TEXT[reason]} Ergebnis: ${formatSigned(series.net)} KLG`, series.net > 0 ? 'win' : 'info')
+  if (reason !== 'user' && reason !== 'left') toast(`${STOP_TEXT[reason]} Ergebnis: ${formatSigned(series.net)} ${BRAND.coinCode}`, series.net > 0 ? 'win' : 'info')
 }
 
-function countSeries(result: PlayResult): void {
+function countSeries(own: OwnRound, result: PlayResult): void {
+  if (!own.series) return
   const { series } = get()
-  if (!series.running) return
-  const next = { running: true, played: series.played + 1, net: series.net + result.payout - result.stake }
+  const next = { ...series, played: series.played + 1, net: series.net + result.payout - result.stake }
   set({ series: next })
+  if (!series.running) return
   const step = afterRound(readAuto(key()), next, result.outcome, { stake: readStake(key()) }, { stake: baseStake })
   if ('stop' in step) stopSeries(step.stop)
   else writeStake(key(), step.stakes.stake!)
@@ -245,6 +307,7 @@ function kick(): void {
 /** Spielbildschirm geöffnet */
 export function enterCrash(): () => void {
   visible = true
+  showPlaying(get())
   kick()
   return () => {
     visible = false
@@ -259,12 +322,26 @@ export function enterCrash(): () => void {
   }
 }
 
+/** Abbruchpunkte der letzten eigenen Runden, damit die Leiste nach dem Öffnen nicht leer ist */
+async function loadRecent(id: string): Promise<PlayResult[]> {
+  const rounds = await latestRounds(id, 'crash', 10)
+  return Promise.all(
+    rounds.map(async (r) => {
+      const { state } = replay(crashEngine, r, (await getSeed(r.seedId))!)
+      return { id: ++counter, stake: 0, payout: 0, mult: state.crashAt * 100, outcome: outcomeOf(r.stake, r.payout) }
+    }),
+  )
+}
+
 /** Übernimmt ein Profil und rechnet eine liegen gebliebene Runde ab oder führt sie fort */
 export function attachCrash(id: string): () => void {
+  const mine = ++session
   profileId = id
   ready = false
+  settling = false
+  retry = null
   void loadOpenRound(id, crashEngine).then((open) => {
-    if (profileId !== id) return
+    if (session !== mine) return
     if (open) {
       const { round, state } = open
       target = state.crashAt
@@ -272,11 +349,14 @@ export function attachCrash(id: string): () => void {
       set({
         phase: Date.now() < startAt ? 'betting' : 'running',
         startAt,
-        own: { id: round.id!, stake: round.stake, auto: state.auto, exit: null, payout: 0, done: false },
+        own: { id: round.id!, stake: round.stake, auto: state.auto, exit: null, payout: 0, done: false, series: false },
       })
     }
     ready = true
     kick()
+  }, showError)
+  void loadRecent(id).then((old) => {
+    if (session === mine) set((s) => ({ recent: [...s.recent, ...old].slice(0, 10) }))
   }, showError)
   const onVisibility = (): void => {
     if (document.hidden) {
@@ -288,9 +368,10 @@ export function attachCrash(id: string): () => void {
   return () => {
     document.removeEventListener('visibilitychange', onVisibility)
     clearTimeout(timer)
+    stopSeries('left')
+    session++
     profileId = null
     ready = false
-    settling = false
     set({ ...START })
   }
 }

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import * as fc from 'fast-check'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LIMITS } from '../../config/limits.ts'
 import { blackjackEngine, total, type BlackjackAction, type BlackjackState } from '../../games/blackjack/engine.ts'
 import { crashEngine } from '../../games/crash/engine.ts'
@@ -15,10 +15,11 @@ import { rouletteEngine } from '../../games/roulette/engine.ts'
 import { rpsEngine } from '../../games/rps/engine.ts'
 import { towerEngine } from '../../games/tower/engine.ts'
 import type { GameEngine } from '../engine/types.ts'
+import { sha256Hex } from '../fairness/stream.ts'
 import { exportProfile, freeName, importProfile, parseBackup } from '../storage/backup.ts'
 import { ALL_STORES, closeDb, db, writeTx, type Profile } from '../storage/db.ts'
 import {
-  actOnRound, createProfile, currentSeed, deleteProfile, getSeed, listLedger, listProfiles, listRounds, loadOpenRound, loadStats, placeBet, PlayError, replay,
+  actOnRound, createProfile, currentSeed, deleteProfile, getSeed, latestRounds, listLedger, listProfiles, listRounds, loadOpenRound, loadStats, placeBet, PlayError, replay,
   resetBalance, rotateSeed, topUp,
 } from './service.ts'
 
@@ -67,6 +68,40 @@ describe('Wallet', () => {
     await checkBooks(p.id)
   })
 
+  it('merkt sich an der Runde, was am Höchstguthaben wirklich gutgeschrieben wurde', async () => {
+    const { id } = await fresh()
+    await topUp(id, LIMITS.maxBalance)
+    // 98 % Chance: In wenigen Runden kommt sicher ein Gewinn am Höchstguthaben vor
+    for (let i = 0; i < 20; i++) await placeBet(id, diceEngine, { chance: 9800, direction: 'under' }, 10_000_000)
+    const rounds = await listRounds(id, {}, 100)
+    const capped = rounds.filter((r) => r.credited !== undefined)
+    expect(capped.length).toBeGreaterThan(0)
+    for (const r of capped) expect(r.credited!).toBeLessThan(r.payout)
+    const ledger = await listLedger(id, 'payout', 100)
+    for (const r of rounds) if (r.payout > 0) expect(ledger.find((e) => e.roundId === r.id)?.amount ?? 0).toBe(r.credited ?? r.payout)
+    await checkBooks(id)
+  })
+  it('blättert lückenlos und ohne Doppelte, auch zwischen fremden Einträgen', async () => {
+    const [a, b] = [await fresh('A'), await fresh('B')]
+    for (let i = 0; i < 260; i++) {
+      const { id } = i % 3 ? a : b
+      if (i % 5) await placeBet(id, diceEngine, { chance: 5000, direction: 'under' }, 100)
+      else await placeBet(id, rouletteEngine, { bets: { rot: 100 } }, 100)
+    }
+    const all = (await (await db()).getAllFromIndex('rounds', 'byProfile', IDBKeyRange.bound([a.id, 0], [a.id, Number.MAX_SAFE_INTEGER]))).reverse()
+    const paged = async (filter: Parameters<typeof listRounds>[1]): Promise<number[]> => {
+      const ids: number[] = []
+      for (;;) {
+        const page = await listRounds(a.id, filter, 40, ids.at(-1))
+        ids.push(...page.map((r) => r.id!))
+        if (page.length < 40) return ids
+      }
+    }
+    expect(await paged({})).toEqual(all.map((r) => r.id))
+    expect(await paged({ gameId: 'roulette' })).toEqual(all.filter((r) => r.gameId === 'roulette').map((r) => r.id))
+    expect(await paged({ winsOnly: true })).toEqual(all.filter((r) => r.payout > r.stake).map((r) => r.id))
+    expect((await latestRounds(a.id, 'roulette', 10)).map((r) => r.id)).toEqual(all.filter((r) => r.gameId === 'roulette').slice(0, 10).map((r) => r.id))
+  })
   it('setzt auf 1.000 zurück', async () => {
     const p = await fresh()
     await topUp(p.id, 5_000)
@@ -232,6 +267,43 @@ describe('Geldregel', () => {
     // Der Zähler war künstlich erhöht, deshalb ist hier auch die jüngste Buchung gelöscht
     await checkBooks(p.id, false)
   })
+  describe('mit verkleinerten Grenzen', () => {
+    const limits = LIMITS as { keepRounds: number; pruneBlock: number }
+    const before = { ...limits }
+    beforeEach(() => void Object.assign(limits, { keepRounds: 20, pruneBlock: 5 }))
+    afterEach(() => void Object.assign(limits, { keepRounds: before.keepRounds, pruneBlock: before.pruneBlock }))
+
+    it('löscht nach Abschlusszeit, eine lange offene Runde bleibt nach ihrem Ende erhalten', async () => {
+      const { id } = await fresh()
+      let now = 1_000_000
+      const { round } = await placeBet(id, rpsEngine, {}, 500, { now })
+      for (let i = 0; i < 24; i++) await placeBet(id, diceEngine, { chance: 5000, direction: 'under' }, 100, { now: ++now })
+      // Dieser Abschluss ist der 25. und löst das Aufräumen aus
+      let status = 'open'
+      while (status === 'open') status = (await actOnRound(rpsEngine, round.id!, { type: 'throw', hand: 0 }, ++now)).state.status
+      const left = await listRounds(id, {}, 100)
+      expect(left).toHaveLength(20)
+      expect(left.some((r) => r.id === round.id)).toBe(true)
+      await checkBooks(id)
+    })
+
+    it('meldet eine gebuchte Runde nicht als gescheitert, wenn nur das Aufräumen scheitert', async () => {
+      const { id } = await fresh()
+      for (let i = 0; i < 24; i++) await placeBet(id, diceEngine, { chance: 5000, direction: 'under' }, 100)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const remove = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => { throw new DOMException('voll', 'QuotaExceededError') })
+      const { profile } = await placeBet(id, diceEngine, { chance: 5000, direction: 'under' }, 100)
+      expect(warn).toHaveBeenCalledOnce()
+      remove.mockRestore()
+      warn.mockRestore()
+      expect((await load(id)).balance).toBe(profile.balance)
+      expect(await listRounds(id, {}, 100)).toHaveLength(25)
+      // Beim nächsten Abschluss wird es nachgeholt
+      await placeBet(id, diceEngine, { chance: 5000, direction: 'under' }, 100)
+      expect(await listRounds(id, {}, 100)).toHaveLength(20)
+      await checkBooks(id)
+    })
+  })
 })
 
 describe('Profile und Datensicherung', () => {
@@ -291,5 +363,43 @@ describe('Profile und Datensicherung', () => {
     reject(json.slice(0, -10))
     reject(json.replace('"version":1', '"version":2'))
     expect(await listProfiles()).toHaveLength(1)
+  })
+  it('lehnt auch Dateien mit gültiger Prüfsumme und unpassendem Inhalt ab', async () => {
+    const p = await fresh()
+    for (let i = 0; i < 3; i++) await placeBet(p.id, diceEngine, { chance: 5000, direction: 'under' }, 100)
+    await rotateSeed(p.id)
+    await placeBet(p.id, minesEngine, { mines: 3 }, 100)
+    const { json } = await exportProfile(p.id)
+    expect(() => parseBackup(json)).not.toThrow()
+    type Data = ReturnType<typeof parseBackup>
+    const changes: Record<string, (d: Data) => void> = {
+      'Zeit als Text': (d) => { d.ledger[0]!.time = 'gestern' as never },
+      'unbekanntes Spiel': (d) => { d.rounds[0]!.gameId = 'poker' as never },
+      'fehlende Optionen': (d) => { delete (d.rounds.at(-1)! as { options?: unknown }).options },
+      'unmögliche Aktion in offener Runde': (d) => { d.rounds.at(-1)!.actions = [{ type: 'open', index: 99 }] },
+      'letzte Buchung passt nicht': (d) => { d.ledger.at(-1)!.balanceAfter++ },
+      'zwei offene Runden im selben Spiel': (d) => { d.rounds.push({ ...d.rounds.at(-1)!, id: 9999, nonce: 0 }) },
+      'Nonce doppelt': (d) => { d.rounds[1]!.nonce = d.rounds[0]!.nonce },
+      'Zähler zu klein': (d) => { d.seeds[0]!.nextNonce = 1 },
+      'aktives Seed-Paar aufgedeckt': (d) => { d.seeds.at(-1)!.revealedAt = 1 },
+      'Client-Seed mit Doppelpunkt': (d) => { d.seeds.at(-1)!.clientSeed = 'a:b' },
+      'negativer Einsatz': (d) => { d.rounds[0]!.stake = -100 },
+      'unbekannte Buchungsart': (d) => { d.ledger[0]!.type = 'bonus' as never },
+      'Lautstärke als Text': (d) => { d.profile.settings.effects = 'laut' as never },
+      'fremder Favorit': (d) => { d.profile.favorites = ['poker' as never] },
+      'Avatar außerhalb': (d) => { d.profile.avatar = 99 },
+    }
+    for (const [what, change] of Object.entries(changes)) {
+      const file = JSON.parse(json) as { data: Data; checksum: string; version: number }
+      change(file.data)
+      file.checksum = sha256Hex(JSON.stringify(file.data))
+      expect(() => parseBackup(JSON.stringify(file)), what).toThrow('beschädigt')
+    }
+    expect(() => parseBackup(json.replace('"version":1', '"version":0'))).toThrow('beschädigt')
+    // Ein falscher Zähler schadet nicht, er wird aus den Runden neu bestimmt
+    const file = JSON.parse(json) as { data: Data; checksum: string }
+    file.data.profile.doneRounds = 1e9
+    file.checksum = sha256Hex(JSON.stringify(file.data))
+    expect(parseBackup(JSON.stringify(file)).profile.doneRounds).toBe(3)
   })
 })

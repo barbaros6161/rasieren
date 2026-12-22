@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { LIMITS } from '../../config/limits.ts'
 import { E4, formatAmount, formatMult, toInput } from '../../core/money/money.ts'
 import { ROULETTE_BETS } from './engine.ts'
@@ -33,7 +34,7 @@ export const Rules = () => (
   <>
     <ul className="regeln">
       <li>Das Rad hat 37 Fächer: 1 bis 36 und eine Null.</li>
-      <li>Wähle einen Chip und tippe auf die Felder. Mehrere Wetten pro Runde sind erlaubt, zusammen mindestens {formatAmount(LIMITS.minStake)} KLG.</li>
+      <li>Wähle einen Chip und tippe auf die Felder. Mehrere Wetten pro Runde sind erlaubt, zusammen mindestens {formatAmount(LIMITS.minStake)} {BRAND.coinCode}.</li>
       <li>Für Split, Reihe, Ecke und Doppelreihe schaltest du über dem Tableau die Wettart um. Mit der Maus kannst du auch direkt auf Kanten und Ecken klicken.</li>
       <li>Fällt die Null, verlieren alle Wetten, die sie nicht enthalten.</li>
       <li>Deine Chips bleiben nach der Runde liegen. „Wiederholen“ legt die Wetten der letzten Runde noch einmal.</li>

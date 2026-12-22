@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react'
 import type { Shot } from './engine.ts'
 
-/** Klasse während des Ballflugs */
-export type Flight = 'fliegt' | 'fliegt schnell' | null
+/** Dauer des laufenden Ballflugs */
+export type Flight = { ms: number } | null
 
 /** Maße der Szene: 340 × 226, Tor von x 20 bis 320 und y 14 bis 150 */
 export const ZONE_LABEL = ['Links oben', 'Links unten', 'Mitte', 'Rechts oben', 'Rechts unten'] as const
@@ -93,7 +93,7 @@ export function Scene({ shot, flight, keepers }: SceneProps) {
   const from = saved ? aim : SPOT
   const to = saved ? REBOUND[shot.zone]! : aim
   return (
-    <svg className={`penalty-bild ${flight ?? ''}`} viewBox="0 0 340 226" aria-hidden="true">
+    <svg className={`penalty-bild ${flight ? 'fliegt' : ''}`} style={{ '--flug': `${flight?.ms ?? 390}ms` } as CSSProperties} viewBox="0 0 340 226" aria-hidden="true">
       <Goal />
       {done && shot.covered.map((z) => <path key={z} className="penalty-gedeckt" d={panel(z)} />)}
       {done && <path className={`penalty-ziel ${shot.goal ? 'tor' : 'gehalten'}`} d={panel(shot.zone, 1.5)} />}

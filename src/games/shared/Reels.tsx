@@ -1,6 +1,7 @@
+import { BRAND } from '../../config/brand.ts'
 import { useEffect, useMemo, useState, type ComponentType } from 'react'
 import { formatAmount, formatMult } from '../../core/money/money.ts'
-import type { PlayResult } from './useGame.ts'
+import { BIG_WIN, type PlayResult } from './useGame.ts'
 
 export interface ReelsProps {
   /** Walze für Walze, je von oben nach unten: Index = Walze × 3 + Reihe */
@@ -63,10 +64,10 @@ export function Reels({ grid, symbols, names, stopped, hits, gone, falling, line
 }
 
 /** Ab 20× Einsatz. Ein Tipp schließt sie sofort, sonst verschwindet sie von selbst. */
-export function BigWin({ result }: { result: PlayResult | null }) {
+export function BigWin({ result, onClose }: { result: PlayResult | null; onClose: () => void }) {
   const [closed, setClosed] = useState<number | null>(null)
   const id = result?.id ?? null
-  const show = result !== null && result.mult >= 200_000 && closed !== id
+  const show = result !== null && result.mult >= BIG_WIN && closed !== id
   useEffect(() => {
     if (!show) return
     const timer = setTimeout(() => setClosed(id), 6000)
@@ -75,10 +76,10 @@ export function BigWin({ result }: { result: PlayResult | null }) {
   if (!show) return null
   const title = result.mult >= 10_000_000 ? 'Meisterschnitt' : result.mult >= 1_000_000 ? 'Messerscharf' : 'Großer Gewinn'
   return (
-    <button type="button" className="grossgewinn num" onClick={(e) => { e.stopPropagation(); setClosed(id) }}>
+    <button type="button" className="grossgewinn num" onClick={(e) => { e.stopPropagation(); setClosed(id); onClose() }}>
       <span className="display">{title}</span>
       <b>{formatMult(result.mult)}</b>
-      <span>+{formatAmount(result.payout)} KLG</span>
+      <span>+{formatAmount(result.payout)} {BRAND.coinCode}</span>
       <small>Tippen zum Schließen</small>
     </button>
   )

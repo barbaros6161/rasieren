@@ -58,6 +58,8 @@ export interface Round {
   /** Alle gebuchten Einsätze einschließlich Verdoppeln, Teilen und Versicherung */
   stake: number
   payout: number
+  /** Nur gesetzt, wenn das Höchstguthaben die Gutschrift gekappt hat */
+  credited?: number
   multiplier: number
   options: unknown
   actions: unknown[]

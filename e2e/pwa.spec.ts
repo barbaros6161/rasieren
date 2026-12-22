@@ -11,7 +11,7 @@ test('Erster Download bleibt unter 5 MB und alles liegt im Offline-Speicher', as
   const worker = await readFile('dist/sw.js', 'utf8')
   for (const f of all) {
     const name = f.replace('dist/', '')
-    if (/^(sw|workbox-.*)\.js$|robots\.txt|^licenses\//.test(name)) continue
+    if (/^(sw|workbox-.*)\.js$|robots\.txt/.test(name)) continue
     expect(worker, name).toContain(name)
   }
   const html = await readFile('dist/index.html', 'utf8')
@@ -19,14 +19,12 @@ test('Erster Download bleibt unter 5 MB und alles liegt im Offline-Speicher', as
   expect(html).toContain('Content-Security-Policy')
 })
 
-test('Startet ohne Netz neu, und jedes Spiel öffnet sich', async ({ page, context }) => {
+test('Läuft nach dem ersten Besuch ohne Netz, mit und ohne Neustart', async ({ page, context }) => {
   await start(page)
   await go(page, '/einstellungen')
   await expect(page.getByText(/Offline bereit/).first()).toBeVisible({ timeout: 30_000 })
-  await page.reload() // erst danach steuert der Service Worker die Seite
-  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+  // Kein Neuladen: Ab der Meldung muss auch die laufende Seite ohne Netz auskommen
   await context.setOffline(true)
-  await page.reload()
   await go(page, '/')
   await expect(page.locator('.lobby')).toBeVisible()
   const ids = await page.locator('.lobby .kachel > a').evaluateAll((links) => [...new Set(links.map((a) => a.getAttribute('href')!.slice(1)))])
@@ -36,7 +34,9 @@ test('Startet ohne Netz neu, und jedes Spiel öffnet sich', async ({ page, conte
     await expect(page.locator('.spiel h1')).toBeVisible()
     await expect(main(page)).toBeVisible()
   }
+  await page.reload()
   await go(page, '/spiel/dice')
+  await expect(page.locator('.spiel h1')).toBeVisible()
   await main(page).click()
   await expect(page.locator('.ergebnisse li')).toHaveCount(1)
 })

@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { addCoins, showError, syncProfile, toast, useApp, useBalance } from '../../app/store.ts'
 import { BRAND } from '../../config/brand.ts'
 import { LIMITS } from '../../config/limits.ts'
 import { formatAmount, formatSigned } from '../../core/money/money.ts'
 import { listLedger, resetBalance } from '../../core/rounds/service.ts'
-import type { LedgerEntry, LedgerType } from '../../core/storage/db.ts'
+import type { LedgerType } from '../../core/storage/db.ts'
 import { GAME_BY_ID } from '../../games/registry.tsx'
 import { DecimalField, Sheet, useCountUp } from '../../ui/controls.tsx'
 import { CoinMark, Icon } from '../../ui/Icon.tsx'
+import { usePages } from '../../ui/usePages.ts'
 import { RoundSheet } from '../history/RoundSheet.tsx'
 
 const QUICK = [10_000, 100_000, 1_000_000, 10_000_000]
@@ -15,6 +16,7 @@ const QUICK = [10_000, 100_000, 1_000_000, 10_000_000]
 function TopUpForm({ onDone }: { onDone?: () => void }) {
   const [amount, setAmount] = useState(100_000)
   const [busy, setBusy] = useState(false)
+  const [empty, setEmpty] = useState(false)
   return (
     <form
       className="aufladen"
@@ -31,13 +33,13 @@ function TopUpForm({ onDone }: { onDone?: () => void }) {
           .finally(() => setBusy(false))
       }}
     >
-      <DecimalField label="Betrag" value={amount} onChange={setAmount} min={LIMITS.minTopUp} max={LIMITS.maxBalance} unit={BRAND.coinCode} />
+      <DecimalField label="Betrag" value={amount} onChange={setAmount} min={LIMITS.minTopUp} max={LIMITS.maxBalance} unit={BRAND.coinCode} onEmpty={setEmpty} />
       <div className="schnellwahl">
         {QUICK.map((q) => (
           <button key={q} type="button" className="knopf geist num" aria-pressed={q === amount} onClick={() => setAmount(q)}>{(q / 100).toLocaleString('de-DE')}</button>
         ))}
       </div>
-      <button type="submit" className="hauptknopf" disabled={busy}>Spielgeld hinzufügen</button>
+      <button type="submit" className="hauptknopf" disabled={busy || empty}>Spielgeld hinzufügen</button>
     </form>
   )
 }
@@ -62,16 +64,10 @@ const when = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit'
 function Bookings() {
   const profile = useApp((s) => s.profile!)
   const [filter, setFilter] = useState<LedgerType | null>(null)
-  const [entries, setEntries] = useState<LedgerEntry[] | null>(null)
-  const [more, setMore] = useState(false)
   const [round, setRound] = useState<number | null>(null)
-  const load = useCallback(async (before?: number) => {
-    const page = await listLedger(profile.id, filter, PAGE, before)
-    setMore(page.length === PAGE)
-    setEntries((old) => (before && old ? [...old, ...page] : page))
-  }, [profile.id, filter])
+  const load = useCallback((before?: number) => listLedger(profile.id, filter, PAGE, before), [profile.id, filter])
   // Neu laden, sobald sich das Guthaben ändert
-  useEffect(() => void load().catch(showError), [load, profile.balance])
+  const { items: entries, more, loadMore } = usePages(load, PAGE, profile.balance, showError)
 
   return (
     <section>
@@ -92,7 +88,7 @@ function Bookings() {
           return <li key={e.id}>{e.roundId ? <button type="button" onClick={() => setRound(e.roundId!)}>{row}</button> : <div>{row}</div>}</li>
         })}
       </ul>
-      {more && <button type="button" className="knopf voll" onClick={() => void load(entries!.at(-1)!.id).catch(showError)}>Ältere anzeigen</button>}
+      {more && <button type="button" className="knopf voll" onClick={loadMore}>Ältere anzeigen</button>}
       {round !== null && <RoundSheet roundId={round} onClose={() => setRound(null)} />}
     </section>
   )

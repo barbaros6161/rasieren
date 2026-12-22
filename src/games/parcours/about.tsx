@@ -27,10 +27,11 @@ export const Rules = () => (
       <li>Auto: Du legst fest, wie viele Schritte Pinsel je Runde läuft. Danach wird ausgezahlt.</li>
     </ul>
     <h3>Multiplikator je Schritt</h3>
+    <p className="leise">Unter jeder Stufe steht die Zahl der Fallen.</p>
     <div className="rollbar">
-      <table className="tabelle" style={{ fontSize: 13 }}>
+      <table className="tabelle eng">
         <thead>
-          <tr><th>Nr.</th>{LEVELS.map((l) => <th key={l}>{LEVEL_LABEL[l]}<span className="leise klein" style={{ display: 'block' }}>{PARCOURS_TRAPS[l]} {PARCOURS_TRAPS[l] === 1 ? 'Falle' : 'Fallen'}</span></th>)}</tr>
+          <tr><th>Nr.</th>{LEVELS.map((l) => <th key={l}>{LEVEL_LABEL[l]}<span className="leise klein" style={{ display: 'block' }}>{PARCOURS_TRAPS[l]}</span></th>)}</tr>
         </thead>
         <tbody>
           {STEPS.map((n) => (

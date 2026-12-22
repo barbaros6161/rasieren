@@ -21,7 +21,7 @@ interface Ball {
 /** Kurze Beschriftung, damit auch 17 Fächer auf ein Handy passen */
 const slotLabel = (e4: number): string => {
   const v = e4 / 10_000
-  return v >= 1000 ? `${v / 1000}k` : v >= 10 ? String(Math.round(v)) : v.toLocaleString('de-DE', { maximumFractionDigits: v >= 1 ? 1 : 2 })
+  return v >= 1000 ? `${v / 1000}k` : v.toLocaleString('de-DE', { maximumFractionDigits: 2 })
 }
 
 /** Zeichnet Stifte und alle fallenden Kugeln. Läuft nur, solange Kugeln unterwegs sind. */
@@ -166,6 +166,7 @@ export default function View() {
       stake={{ value: game.stake, onChange: game.setStake }}
       main={{ label: 'Kugel fallen lassen', sub: falling > 1 ? `${falling} unterwegs` : undefined, kind: 'bet', disabled: game.status !== 'idle', onPress: () => void game.bet() }}
       auto={game.auto}
+      autoBlocked={falling > 0 && !game.auto.running ? 'Warte, bis alle Kugeln liegen' : null}
       recent={game.recent}
       onSkip={game.skip}
       controls={

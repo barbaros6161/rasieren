@@ -1,6 +1,7 @@
+import { BRAND } from '../../config/brand.ts'
 import { useRef, useState } from 'react'
 import { isIos } from '../../app/pwa.ts'
-import { refreshProfiles, showError, toast, useApp } from '../../app/store.ts'
+import { profileReplaced, refreshProfiles, showError, toast, useApp } from '../../app/store.ts'
 import { LIMITS } from '../../config/limits.ts'
 import { formatAmount } from '../../core/money/money.ts'
 import { exportProfile, freeName, importProfile, parseBackup, type BackupData } from '../../core/storage/backup.ts'
@@ -56,23 +57,41 @@ export function ImportButton() {
   const [data, setData] = useState<BackupData | null>(null)
   const [name, setName] = useState('')
   const [asNew, setAsNew] = useState(false)
+  const [busy, setBusy] = useState(false)
 
   const exists = data !== null && profiles.some((p) => p.id === data.profile.id)
   const full = profiles.length >= LIMITS.maxProfiles
+  /** Der Name aus der Datei gehört inzwischen einem anderen Profil */
+  const clash = data !== null && profiles.some((p) => p.id !== data.profile.id && p.name.toLowerCase() === data.profile.name.toLowerCase())
+  const nameField = (
+    <div className="feld">
+      <label htmlFor="import-name">Name des Profils</label>
+      <input id="import-name" type="text" className="schlicht" value={name} maxLength={LIMITS.maxNameLength} autoComplete="off" onChange={(e) => setName(e.target.value)} />
+    </div>
+  )
   const open = async (file: File): Promise<void> => {
     await refreshProfiles()
     const all = useApp.getState().profiles
     const next = parseBackup(await file.text())
-    setAsNew(!all.some((p) => p.id === next.profile.id))
-    setName(freeName(next.profile.name, all.map((p) => p.name)))
+    const known = all.some((p) => p.id === next.profile.id)
+    setAsNew(!known)
+    setName(freeName(next.profile.name, all.filter((p) => p.id !== next.profile.id).map((p) => p.name)))
     setData(next)
   }
   const run = async (mode: 'replace' | 'new'): Promise<void> => {
-    const kept = profiles.find((p) => p.id === data!.profile.id)
-    // Beim Ersetzen bleibt der Name aus der Datei, außer ein anderes Profil trägt ihn bereits
-    const clash = profiles.some((p) => p.id !== kept?.id && p.name.toLowerCase() === data!.profile.name.toLowerCase())
-    const done = await importProfile(data!, mode, mode === 'new' ? name : clash ? kept!.name : undefined)
-    await refreshProfiles()
+    if (busy) return
+    setBusy(true)
+    try {
+      await restore(mode)
+    } catch (error) {
+      showError(error)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const restore = async (mode: 'replace' | 'new'): Promise<void> => {
+    const done = await importProfile(data!, mode, mode === 'new' || clash ? name : undefined)
+    await profileReplaced(done.id)
     setData(null)
     toast(`${done.name} wurde eingespielt.`, 'win')
   }
@@ -94,24 +113,23 @@ export function ImportButton() {
       />
       <button type="button" className="knopf geist" onClick={() => input.current?.click()}>Spielstand einspielen</button>
       {data && (
-        <Sheet title="Spielstand einspielen" onClose={() => setData(null)}>
-          <p>{data.profile.name} mit {formatAmount(data.profile.balance)} KLG und {data.rounds.length.toLocaleString('de-DE')} Runden.</p>
+        <Sheet title="Spielstand einspielen" onClose={() => !busy && setData(null)}>
+          <p>{data.profile.name} mit {formatAmount(data.profile.balance)} {BRAND.coinCode} und {data.rounds.length.toLocaleString('de-DE')} {data.rounds.length === 1 ? 'Runde' : 'Runden'}.</p>
           {exists && !asNew && (
             <>
               <p className="leise">Dieses Profil gibt es hier schon. Beim Ersetzen geht der jetzige Stand verloren.</p>
-              <button type="button" className="knopf akzent" onClick={() => void run('replace').catch(showError)}>Vorhandenes Profil ersetzen</button>
-              <button type="button" className="knopf" disabled={full} onClick={() => setAsNew(true)}>Als neues Profil anlegen</button>
+              {clash && <p>Den Namen {data.profile.name} trägt schon ein anderes Profil.</p>}
+              {clash && nameField}
+              <button type="button" className="knopf akzent" disabled={busy || (clash && name.trim() === '')} onClick={() => void run('replace')}>{busy ? 'Wird eingespielt …' : 'Vorhandenes Profil ersetzen'}</button>
+              <button type="button" className="knopf" disabled={full || busy} onClick={() => { setAsNew(true); setName(freeName(data.profile.name, profiles.map((p) => p.name))) }}>Als neues Profil anlegen</button>
               {full && <p className="leise klein">Es gibt schon {LIMITS.maxProfiles} Profile, deshalb geht nur Ersetzen.</p>}
             </>
           )}
           {asNew && full && <p>Es gibt schon {LIMITS.maxProfiles} Profile. Lösche zuerst eines und versuche es dann noch einmal.</p>}
           {asNew && !full && (
-            <form className="profil-form" onSubmit={(e) => { e.preventDefault(); run('new').catch(showError) }}>
-              <div className="feld">
-                <label htmlFor="import-name">Name des Profils</label>
-                <input id="import-name" type="text" className="schlicht" value={name} maxLength={LIMITS.maxNameLength} autoComplete="off" onChange={(e) => setName(e.target.value)} />
-              </div>
-              <button type="submit" className="knopf akzent voll" disabled={name.trim() === ''}>Profil anlegen</button>
+            <form className="profil-form" onSubmit={(e) => { e.preventDefault(); void run('new') }}>
+              {nameField}
+              <button type="submit" className="knopf akzent voll" disabled={busy || name.trim() === ''}>{busy ? 'Wird eingespielt …' : 'Profil anlegen'}</button>
             </form>
           )}
         </Sheet>

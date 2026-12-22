@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { showError, useApp } from '../../app/store.ts'
 import type { GameId } from '../../core/engine/types.ts'
@@ -10,13 +11,18 @@ import { buildCurve, dayStart, niceTicks, type Point, type Range } from './curve
 
 const percent = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const pct = (paid: number, wagered: number): string => (wagered === 0 ? '–' : `${percent.format((paid / wagered) * 100)} %`)
-const axis = (v: number): string => (v < 0 ? '−' : '') + formatCompact(Math.abs(v)).replace(/,00$/, '')
+const million = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 })
+/** Achsenwerte sind runde Zahlen, deshalb kürzt die Achse schon ab einer Million ab */
+const axis = (v: number): string => {
+  const abs = Math.abs(v)
+  return (v < 0 ? '−' : '') + (abs >= 1e8 && abs < 1e9 ? `${million.format(abs / 1e8)} Mio.` : formatCompact(abs).replace(/,00$/, ''))
+}
 const dayFormat = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit' })
 const longDay = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
 const timeFormat = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
 
 const H = 220
-const PAD = { top: 14, right: 14, bottom: 26, left: 62 }
+const EDGE = { top: 14, right: 14, bottom: 26 }
 
 function NetChart({ points, range }: { points: Point[]; range: Range }) {
   const box = useRef<HTMLDivElement>(null)
@@ -31,6 +37,8 @@ function NetChart({ points, range }: { points: Point[]; range: Range }) {
   const nets = points.map((p) => p.net)
   const ticks = niceTicks(Math.min(...nets), Math.max(...nets))
   const [lo, hi] = [ticks[0]!, ticks.at(-1)!]
+  // Der linke Rand richtet sich nach der längsten Beschriftung (Schrift 11,5 px, Ziffern rund 7 px breit)
+  const PAD = { ...EDGE, left: Math.max(40, Math.max(...ticks.map((v) => axis(v).length)) * 7 + 12) }
   const [t0, t1] = [points[0]!.time, Math.max(points.at(-1)!.time, points[0]!.time + 1)]
   const x = (t: number): number => PAD.left + ((t - t0) / (t1 - t0)) * (width - PAD.left - PAD.right)
   const y = (v: number): number => PAD.top + ((hi - v) / (hi - lo)) * (H - PAD.top - PAD.bottom)
@@ -52,7 +60,7 @@ function NetChart({ points, range }: { points: Point[]; range: Range }) {
         height={H}
         role="img"
         tabIndex={0}
-        aria-label={`Nettoergebnis, aktuell ${formatSigned(last.net)} KLG. Werte auch in der Tabelle darunter.`}
+        aria-label={`Nettoergebnis, aktuell ${formatSigned(last.net)} ${BRAND.coinCode}. Werte auch in der Tabelle darunter.`}
         onPointerMove={move}
         onPointerDown={move}
         onPointerLeave={() => setHover(null)}
@@ -76,7 +84,7 @@ function NetChart({ points, range }: { points: Point[]; range: Range }) {
       </svg>
       {active && (
         <div className="diagramm-hinweis num" style={{ left: Math.min(width - 140, Math.max(0, x(active.time) - 66)) }} role="status">
-          <b>{formatSigned(active.net)} KLG</b>
+          <b>{formatSigned(active.net)} {BRAND.coinCode}</b>
           <span>{range === 'heute' ? timeFormat.format(active.time) : longDay.format(active.time)}</span>
         </div>
       )}
@@ -138,7 +146,7 @@ export function Stats() {
       <div className="karte">
         <div className="diagramm-kopf">
           <div><h2>Nettoergebnis</h2><p className="leise klein">Ohne Aufladungen</p></div>
-          <b className={`num ${net > 0 ? 'gewinn' : net < 0 ? 'verlust' : ''}`}>{formatSigned(net)} KLG<small className="leise">gesamt</small></b>
+          <b className={`num ${net > 0 ? 'gewinn' : net < 0 ? 'verlust' : ''}`}>{formatSigned(net)} {BRAND.coinCode}<small className="leise">gesamt</small></b>
         </div>
         <Segmented hideLabel label="Zeitraum" value={range} onChange={setRange} options={[{ value: 'heute', label: 'Heute' }, { value: '7', label: '7 Tage' }, { value: '30', label: '30 Tage' }, { value: 'alle', label: 'Gesamt' }]} />
         {points.length > 1 ? <NetChart key={range} points={points} range={range} /> : <p className="leise diagramm-leer">In diesem Zeitraum gibt es keine Runden.</p>}

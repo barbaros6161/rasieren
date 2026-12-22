@@ -19,13 +19,13 @@ const total = (s: Stakes): number => Object.values(s).reduce((a, b) => a + b, 0)
 
 /**
  * Ändert alle Einsätze um einen Prozentsatz, je auf 0,01 abgerundet.
- * Ein einzelner Einsatz fällt nie unter 1,00. Bei mehreren Wetten bleibt alles unverändert,
- * wenn eine Wette unter 0,01 oder die Summe unter 1,00 fiele.
+ * Das Einsatzfeld (Schlüssel „stake“) fällt nie unter 1,00. Bei Wetten auf einem Tableau bleibt alles
+ * unverändert, wenn eine Wette unter 0,01 oder die Summe unter 1,00 fiele, auch bei einer einzelnen Wette.
  */
 export function changeStakes(stakes: Stakes, percent: number): Stakes {
   const keys = Object.keys(stakes)
   const next = Object.fromEntries(keys.map((k) => [k, Math.floor((stakes[k]! * (100 + percent)) / 100 + 1e-9)]))
-  if (keys.length === 1) return { [keys[0]!]: Math.max(LIMITS.minStake, next[keys[0]!]!) }
+  if ('stake' in next) return { stake: Math.max(LIMITS.minStake, next.stake!) }
   return Object.values(next).some((v) => v < 1) || total(next) < LIMITS.minStake ? stakes : next
 }
 

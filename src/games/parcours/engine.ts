@@ -2,6 +2,9 @@ import { LEVELS, type Level } from '../../core/engine/levels.ts'
 import { binomial, fairMult } from '../../core/engine/math.ts'
 import { RuleError, type GameEngine, type LadderStatus } from '../../core/engine/types.ts'
 import { payoutFor } from '../../core/money/money.ts'
+import { PARCOURS_TRAPS, PLATFORMS } from './config.ts'
+
+export { PARCOURS_TRAPS, PLATFORMS }
 
 export interface ParcoursOptions {
   level: Level
@@ -24,9 +27,6 @@ export interface ParcoursView {
   nextMult: number | null
   traps: number[] | null
 }
-
-export const PLATFORMS = 20
-export const PARCOURS_TRAPS: Record<Level, number> = { leicht: 1, mittel: 3, schwer: 5, extrem: 10 }
 
 export const parcoursMult = (level: Level, steps: number): number => {
   if (steps === 0) return 0

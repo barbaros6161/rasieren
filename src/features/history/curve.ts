@@ -19,6 +19,9 @@ const parseDay = (date: string): number => {
   return new Date(y!, m! - 1, d!).getTime()
 }
 
+/** Am Höchstguthaben zählt die tatsächliche Gutschrift, wie in der Tagessumme */
+const netOf = (r: Round): number => (r.credited ?? r.payout) - r.stake
+
 /** Kurve des Nettoergebnisses. Aufladungen zählen nie mit. */
 export function buildCurve(range: Range, days: readonly DailyStat[], today: readonly Round[], now: number): Point[] {
   if (range === 'heute') {
@@ -26,10 +29,10 @@ export function buildCurve(range: Range, days: readonly DailyStat[], today: read
     const date = localDate(now)
     const total = days.filter((d) => d.date === date).reduce((a, d) => a + d.paid - d.wagered, 0)
     // Fehlen schon Detailrunden, beginnt die Kurve bei der Differenz zur Tagessumme
-    let net = total - today.reduce((a, r) => a + r.payout - r.stake, 0)
+    let net = total - today.reduce((a, r) => a + netOf(r), 0)
     const points: Point[] = [{ time: start, net }]
     for (const r of today) {
-      net += r.payout - r.stake
+      net += netOf(r)
       points.push({ time: r.finishedAt ?? r.time, net })
     }
     if (points.length > 1) points.push({ time: now, net })
@@ -57,8 +60,9 @@ export function niceTicks(min: number, max: number, count = 4): number[] {
   const hi = Math.max(0, max)
   const span = hi - lo || 10_000
   const raw = span / count
-  const base = 10 ** Math.floor(Math.log10(raw))
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * base).find((s) => s >= raw)!
+  const base = Math.max(1, 10 ** Math.floor(Math.log10(raw)))
+  // Kleiner als 0,01 KLG wird es nie
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * base).find((s) => s >= raw && Number.isInteger(s))!
   const ticks: number[] = []
   for (let i = Math.floor(lo / step); i <= Math.ceil(hi / step); i++) ticks.push(i * step)
   return ticks

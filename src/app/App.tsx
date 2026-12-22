@@ -7,9 +7,11 @@ import { GAME_BY_ID } from '../games/registry.tsx'
 import { Avatar } from '../ui/Avatar.tsx'
 import { useCountUp } from '../ui/controls.tsx'
 import { Icon, Logo, type IconName } from '../ui/Icon.tsx'
+import { Toasts } from '../ui/Toasts.tsx'
 import { GameList, Lobby } from '../features/lobby/Lobby.tsx'
 import { ProfilePicker } from '../features/profile/Profiles.tsx'
 import { TopUpSheet, Wallet } from '../features/wallet/Wallet.tsx'
+import CrashWatcher from '../games/crash/Watcher.tsx'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { UpdateHint } from './UpdateHint.tsx'
 import { navigate, pathParts, usePath } from './route.ts'
@@ -19,7 +21,6 @@ import { useSingleWindow } from './singleWindow.ts'
 const History = lazy(() => import('../features/history/History.tsx'))
 const Fairness = lazy(() => import('../features/fairness/Fairness.tsx'))
 const Settings = lazy(() => import('../features/settings/Settings.tsx'))
-const CrashWatcher = lazy(() => import('../games/crash/Watcher.tsx'))
 
 const MAIN: { path: string; label: string; icon: IconName }[] = [
   { path: '/', label: 'Lobby', icon: 'lobby' },
@@ -75,10 +76,11 @@ function More() {
 }
 
 function Page({ path }: { path: string }) {
+  const profileId = useApp((s) => s.profile!.id)
   const { name } = pathParts(path)
   if (name.startsWith('/spiel/')) {
     const meta = GAME_BY_ID[name.slice(7) as GameId]
-    return meta ? <meta.View key={meta.id} /> : <NotFound />
+    return meta ? <meta.View key={`${profileId}:${meta.id}`} /> : <NotFound />
   }
   switch (name) {
     case '/': return <Lobby />
@@ -100,23 +102,11 @@ const NotFound = () => (
   </div>
 )
 
-function Toasts() {
-  const toasts = useApp((s) => s.toasts)
-  const announcement = useApp((s) => s.announcement)
-  return (
-    <>
-      <div className="meldungen" role="status" aria-live="polite">
-        {toasts.map((t) => <div key={t.id} className={`meldung ${t.tone}`}>{t.text}</div>)}
-      </div>
-      <div className="sr" aria-live="polite">{announcement}</div>
-    </>
-  )
-}
-
 export function App() {
   const ready = useApp((s) => s.ready)
   const profile = useApp((s) => s.profile)
   const topUp = useApp((s) => s.topUpOpen)
+  const epoch = useApp((s) => s.epoch)
   const path = usePath()
   const { name } = pathParts(path)
   const [failed, setFailed] = useState(false)
@@ -124,14 +114,16 @@ export function App() {
 
   useEffect(() => {
     if (seat.active) initApp().catch(() => setFailed(true))
+    // Das andere Fenster kann das Profil wechseln. Bis zum erneuten Laden darf hier nichts Altes mehr erscheinen.
+    else useApp.setState({ ready: false })
   }, [seat.active])
   useEffect(() => {
     const unlock = (): void => unlockAudio()
-    addEventListener('pointerdown', unlock)
-    addEventListener('keydown', unlock)
+    // Bei Fingern zählt je nach Browser erst das Loslassen als Nutzeraktion
+    const events = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const
+    for (const e of events) addEventListener(e, unlock)
     return () => {
-      removeEventListener('pointerdown', unlock)
-      removeEventListener('keydown', unlock)
+      for (const e of events) removeEventListener(e, unlock)
     }
   }, [])
   useEffect(() => {
@@ -192,7 +184,7 @@ export function App() {
       )}
       <Toasts />
       {profile && topUp && <TopUpSheet onClose={() => openTopUp(false)} />}
-      {profile && <Suspense fallback={null}><CrashWatcher key={profile.id} /></Suspense>}
+      {profile && <CrashWatcher key={`${profile.id}:${epoch}`} />}
     </div>
   )
 }

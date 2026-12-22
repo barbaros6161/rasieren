@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { announce } from '../../app/store.ts'
 import { play } from '../../core/audio/audio.ts'
@@ -75,6 +76,7 @@ export default function View() {
   useSlotMusic('vulkanschmiede')
   const [shown, setShown] = useState(START)
   const game = useGame<SlotOptions, ForgeState, never, ForgeState>(forgeEngine, {
+    bigWins: true,
     defaults: {},
     async present(view, clock, { stake }) {
       const show = (change: Partial<Shown>): void => setShown((s) => ({ ...s, ...change }))
@@ -209,9 +211,9 @@ export default function View() {
             <p>
               <small>{note}</small>
               {last && last.payout > 0 ? (
-                <b className={last.outcome === 'win' ? 'gewinn' : ''}>{last.outcome === 'win' ? '+' : ''}{formatAmount(last.payout)} KLG · {formatMult(last.mult)}</b>
+                <b className={last.outcome === 'win' ? 'gewinn' : ''}>{last.outcome === 'win' ? '+' : ''}{formatAmount(last.payout)} {BRAND.coinCode} · {formatMult(last.mult)}</b>
               ) : busy && (nr > 0 || shown.sum > 0) && (
-                <b className={shown.sum * 100 > E4 ? 'gewinn' : ''}>{formatAmount(payoutFor(shown.stake, shown.sum * 100))} KLG</b>
+                <b className={shown.sum * 100 > E4 ? 'gewinn' : ''}>{formatAmount(payoutFor(shown.stake, shown.sum * 100))} {BRAND.coinCode}</b>
               )}
             </p>
             {busy && free && <button type="button" onClick={(e) => { e.stopPropagation(); game.skip() }}>Überspringen</button>}
@@ -233,7 +235,7 @@ export default function View() {
               )}
             </div>
           )}
-          <BigWin result={last} />
+          <BigWin result={last} onClose={game.skip} />
         </div>
       }
     />

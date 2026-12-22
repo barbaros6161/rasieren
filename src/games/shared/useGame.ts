@@ -1,12 +1,13 @@
+import { BRAND } from '../../config/brand.ts'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { announce, holdPayout, setPlaying, showError, syncProfile, toast, useApp } from '../../app/store.ts'
+import { announce, holdPayout, noteCapped, setPlaying, showError, syncProfile, toast, useApp } from '../../app/store.ts'
 import { play } from '../../core/audio/audio.ts'
 import { afterRound, STOP_TEXT, type AutoConfig, type Stakes, type StopReason } from '../../core/autobet/autobet.ts'
 import type { GameEngine } from '../../core/engine/types.ts'
 import { formatAmount, formatMult, formatSigned } from '../../core/money/money.ts'
-import { actOnRound, loadOpenRound, outcomeOf, placeBet, PlayError, type Outcome, type RoundResult } from '../../core/rounds/service.ts'
+import { actOnRound, latestRounds, loadOpenRound, outcomeOf, placeBet, PlayError, type Outcome, type RoundResult } from '../../core/rounds/service.ts'
 import { Clock } from './clock.ts'
-import { prefKey, readAuto, readStake, usePrefs, writeAuto, writeOptions, writeStake, DEFAULT_STAKE } from './prefs.ts'
+import { holdPrefs, prefKey, readAuto, readStake, releasePrefs, usePrefs, writeAuto, writeOptions, writeStake, DEFAULT_STAKE } from './prefs.ts'
 import { DEFAULT_AUTO } from '../../core/autobet/autobet.ts'
 
 export interface PlayResult {
@@ -31,6 +32,8 @@ export interface GameConfig<O, A, V> {
   present?: (view: V, clock: Clock, info: PresentInfo<A>) => Promise<void>
   /** Nächste Aktion im Auto-Bet, nur bei Spielen mit mehreren Schritten */
   autoAction?: (view: V, options: O) => A
+  /** Automaten: Große Gewinne bleiben in einer Serie kurz stehen */
+  bigWins?: boolean
   /** Mehrere gleichzeitige Runden, nur Plinko */
   parallel?: number
 }
@@ -68,16 +71,20 @@ export interface GameSession<O, A, V> {
   auto: AutoState
 }
 
+/** Ab diesem Multiplikator erscheint an den Automaten die große Gewinnanzeige */
+export const BIG_WIN = 200_000
+const BIG_WIN_MS = 1800
+
 /** Klang und Ansage nach einer Runde. Teilverluste bleiben neutral. */
 export function celebrate(result: PlayResult): void {
   if (result.outcome === 'win') play(result.mult >= 100_000 ? 'win3' : result.mult >= 20_000 ? 'win2' : 'win1')
   else if (result.payout === 0) play('loss')
   announce(
     result.outcome === 'win'
-      ? `Gewonnen: ${formatAmount(result.payout)} Klingen bei ${formatMult(result.mult)}`
+      ? `Gewonnen: ${formatAmount(result.payout)} ${BRAND.coinName} bei ${formatMult(result.mult)}`
       : result.payout === 0
-        ? `Verloren: ${formatAmount(result.stake)} Klingen`
-        : `Auszahlung: ${formatAmount(result.payout)} Klingen bei ${formatMult(result.mult)}`,
+        ? `Verloren: ${formatAmount(result.stake)} ${BRAND.coinName}`
+        : `Auszahlung: ${formatAmount(result.payout)} ${BRAND.coinName} bei ${formatMult(result.mult)}`,
   )
 }
 
@@ -108,6 +115,8 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
   // Veränderliches gehört in eine Referenz, damit laufende Serien immer den aktuellen Stand sehen
   const live = useRef({
     mounted: true, inflight: 0, pressedAt: 0, skipNext: false, roundId: null as number | null, view: null as V | null,
+    /** Einsätze, die gerade gebucht werden und im angezeigten Guthaben noch fehlen */
+    pending: 0,
     clocks: new Set<Clock>(), releases: new Set<() => void>(), auto: false, stop: null as StopReason | null, config,
   })
   // Vor jedem Ereignis aktuell: laufende Serien lesen hier die neueste Fassung
@@ -142,6 +151,7 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
       l.clocks.delete(clock)
     }
     if (!result.finished) return null
+    noteCapped(result.round.payout, result.credited)
     const done = toResult(result.round)
     if (l.mounted) {
       setLast(done)
@@ -171,8 +181,18 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
   }, [settle])
 
   const rawBet = useCallback(() => {
+    const l = live.current
+    const wanted = currentOptions()
+    const amount = engine.stakeOf ? engine.stakeOf(wanted) : readStake(key)
+    const { profile, held } = useApp.getState()
+    // Gewinne aus Runden, die noch laufen, stehen erst nach der Animation zur Verfügung
+    if (l.inflight > 0 && l.inflight < (l.config.parallel ?? 1) && profile!.balance - held - l.pending < amount)
+      return Promise.reject(new PlayError('balance', 'Dein Guthaben reicht dafür nicht.'))
     play('bet')
-    return run(null, () => placeBet(profileId, engine, currentOptions(), readStake(key)))
+    return run(null, () => {
+      l.pending += amount
+      return placeBet(profileId, engine, wanted, readStake(key)).finally(() => { l.pending -= amount })
+    })
   }, [currentOptions, engine, key, profileId, run])
 
   const rawAct = useCallback((action: A) => {
@@ -210,6 +230,7 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
     }
     const base = read()
     const progress = { played: 0, net: 0 }
+    holdPrefs(key)
     l.auto = true
     l.stop = null
     setPlaying(true)
@@ -238,7 +259,13 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
           break
         }
         write(next.stakes)
-        await new Promise((r) => setTimeout(r, useApp.getState().profile?.settings.turbo ? 0 : 180))
+        // Große Gewinne an Automaten bleiben auch in einer Serie kurz stehen, ein Tipp geht weiter
+        const big = Boolean(l.config.bigWins) && result.mult >= BIG_WIN && l.mounted
+        const pause = new Clock(useApp.getState().profile?.settings.turbo ?? false)
+        l.clocks.add(pause)
+        await pause.wait(big ? BIG_WIN_MS : 180, big ? BIG_WIN_MS : 0)
+        l.clocks.delete(pause)
+        await new Promise((r) => setTimeout(r))
         if (l.stop) break
       }
     } catch (error) {
@@ -247,11 +274,12 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
     }
     l.auto = false
     // Nach der Serie steht wieder der Einsatz vom Anfang im Feld
+    releasePrefs(key)
     write(base)
     if (l.mounted) {
       setAuto({ running: false, ...progress })
       setPlaying(l.roundId !== null)
-      if (l.stop && l.stop !== 'user') toast(`${STOP_TEXT[l.stop]} Ergebnis: ${formatSigned(progress.net)} KLG`, progress.net > 0 ? 'win' : 'info')
+      if (l.stop && l.stop !== 'user') toast(`${STOP_TEXT[l.stop]} Ergebnis: ${formatSigned(progress.net)} ${BRAND.coinCode}`, progress.net > 0 ? 'win' : 'info')
     }
   }, [currentOptions, engine, key, rawAct, rawBet])
 
@@ -272,6 +300,10 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
         setPlaying(true)
       }
       setStatus(open ? 'open' : 'idle')
+    }, showError)
+    void latestRounds(profileId, engine.id, 10).then((rounds) => {
+      // Wer sofort spielt, hat schon neuere Einträge in der Leiste
+      if (!cancelled) setRecent((r) => [...r, ...rounds.map(toResult).filter((x) => r.every((y) => y.id !== x.id))].slice(0, 10))
     }, showError)
     const onHide = (): void => {
       if (document.visibilityState === 'hidden') stop('left')

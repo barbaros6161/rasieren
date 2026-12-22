@@ -2,6 +2,9 @@ import { LEVELS, type Level } from '../../core/engine/levels.ts'
 import { fairMult } from '../../core/engine/math.ts'
 import { RuleError, type GameEngine, type LadderStatus } from '../../core/engine/types.ts'
 import { payoutFor } from '../../core/money/money.ts'
+import { TOWER_FLOORS, TOWER_RULES } from './config.ts'
+
+export { TOWER_FLOORS, TOWER_RULES }
 
 export interface TowerOptions {
   level: Level
@@ -23,14 +26,6 @@ export interface TowerView {
   nextMult: number | null
   /** Sichere Felder je Etage, erst nach Rundenende */
   safe: number[][] | null
-}
-
-export const TOWER_FLOORS = 10
-export const TOWER_RULES: Record<Level, { fields: number; safe: number }> = {
-  leicht: { fields: 4, safe: 3 },
-  mittel: { fields: 3, safe: 2 },
-  schwer: { fields: 2, safe: 1 },
-  extrem: { fields: 4, safe: 1 },
 }
 
 export const towerMult = (level: Level, floors: number): number => {

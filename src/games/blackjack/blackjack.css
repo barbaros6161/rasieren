@@ -1,6 +1,8 @@
 /* Alle Maße hängen an der Spielfläche (Container), damit der Tisch am Handy und am PC voll genutzt wird */
-.bj { min-height: 352px; container-type: size; background: radial-gradient(120% 90% at 50% 0%, #1d3936 0%, #13211f 60%, #0e1716 100%); }
-@media (max-height: 500px) { .bj { min-height: 286px; } }
+/* Die Mindesthöhe steht an der Spielfläche: Käme sie vom Container selbst, rechnete Chromium cqh mit 0 */
+.spiel-blackjack .buehne { min-height: max(45svh, 352px); }
+.bj { container-type: size; background: radial-gradient(120% 90% at 50% 0%, #1d3936 0%, #13211f 60%, #0e1716 100%); }
+@media (max-height: 500px) { .spiel-blackjack .buehne { min-height: 286px; } }
 .bj-tisch {
   --k-dealer: min(17cqw, 16.5cqh);
   --k-platz: min(24cqw, 24cqh);

@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
 import { play } from '../../core/audio/audio.ts'
 import { changeStakes, type Stakes } from '../../core/autobet/autobet.ts'
@@ -21,9 +22,9 @@ export const chipText = (units: number): string => formatAmount(units >= 10_000 
 
 /** Ein Satz zum Ergebnis. Rückzahlungen bis zur Höhe des Einsatzes bleiben neutral. */
 export function resultText(r: PlayResult): { text: string; tone: string } {
-  if (r.outcome === 'win') return { text: `Gewonnen, +${formatAmount(r.payout)} KLG`, tone: 'gewinn' }
+  if (r.outcome === 'win') return { text: `Gewonnen, +${formatAmount(r.payout)} ${BRAND.coinCode}`, tone: 'gewinn' }
   if (r.payout === 0) return { text: 'Verloren', tone: 'verlust' }
-  return { text: `${r.outcome === 'even' ? 'Einsatz zurück' : 'Teilweise zurück'}, ${formatAmount(r.payout)} KLG`, tone: '' }
+  return { text: `${r.outcome === 'even' ? 'Einsatz zurück' : 'Teilweise zurück'}, ${formatAmount(r.payout)} ${BRAND.coinCode}`, tone: '' }
 }
 
 /** Gehört auf den Tisch, sobald die Runde insgesamt gewonnen ist. Bei Teilverlust bleiben getroffene Felder neutral. */
@@ -47,8 +48,8 @@ export function useChips(bets: Stakes, write: (bets: Stakes) => void, locked: bo
     bets, total, chip, setChip, locked,
     /** Grund, warum so nicht gespielt werden kann */
     blocked: total === 0 ? 'Lege zuerst einen Chip'
-      : total < LIMITS.minStake ? `Mindestens ${formatAmount(LIMITS.minStake)} KLG`
-        : total > LIMITS.maxStake ? `Höchstens ${formatAmount(LIMITS.maxStake)} KLG` : null,
+      : total < LIMITS.minStake ? `Mindestens ${formatAmount(LIMITS.minStake)} ${BRAND.coinCode}`
+        : total > LIMITS.maxStake ? `Höchstens ${formatAmount(LIMITS.maxStake)} ${BRAND.coinCode}` : null,
     place: (key: string) => change({ ...bets, [key]: (bets[key] ?? 0) + chip }),
     canUndo: !locked && undo.length > 0,
     undo: () => {
@@ -103,7 +104,7 @@ export function ChipBar({ table }: { table: ChipTable }) {
     <div className="chip-leiste">
       <div className="chip-wahl" role="radiogroup" aria-label="Chip" onKeyDown={onKeyDown}>
         {CHIPS.map((c, level) => (
-          <button key={c} type="button" role="radio" className={`chip-knopf chip-${level}`} aria-checked={c === table.chip} tabIndex={c === table.chip ? 0 : -1} aria-label={`${formatAmount(c)} KLG`} title={`Taste ${level + 1}`} disabled={table.locked} onClick={() => table.setChip(c)}>
+          <button key={c} type="button" role="radio" className={`chip-knopf chip-${level}`} aria-checked={c === table.chip} tabIndex={c === table.chip ? 0 : -1} aria-label={`${formatAmount(c)} ${BRAND.coinCode}`} title={`Taste ${level + 1}`} disabled={table.locked} onClick={() => table.setChip(c)}>
             <ChipFace level={level} />
           </button>
         ))}

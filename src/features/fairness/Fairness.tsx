@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { BRAND } from '../../config/brand.ts'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { pathParts, usePath } from '../../app/route.ts'
 import { showError, toast, useApp } from '../../app/store.ts'
 import type { GameEngine, GameId } from '../../core/engine/types.ts'
@@ -14,9 +15,19 @@ import { Lines } from '../history/RoundSheet.tsx'
 
 type Engine = GameEngine<unknown, unknown, unknown>
 
+/** Ohne HTTPS gibt es keine Zwischenablage */
+async function copy(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast('Kopiert.')
+  } catch {
+    toast('Kopieren ist hier nicht möglich.', 'error')
+  }
+}
+
 function Copy({ text, label }: { text: string; label: string }) {
   return (
-    <button type="button" className="symbolknopf" aria-label={`${label} kopieren`} onClick={() => navigator.clipboard?.writeText(text).then(() => toast('Kopiert.'), () => toast('Kopieren ist hier nicht möglich.', 'error'))}>
+    <button type="button" className="symbolknopf" aria-label={`${label} kopieren`} onClick={() => void copy(text)}>
       <Icon name="copy" size={20} />
     </button>
   )
@@ -118,10 +129,10 @@ export function verify(form: Form, round: Round | null): Check | string {
     const payout = engine.payout(state)
     // Verdoppeln, Teilen und Versicherung erhöhen den Einsatz während der Runde
     const mult = engine.multiplier ? engine.multiplier(state) : effectiveMult(payout, round?.stake ?? stake)
-    lines.push(['Multiplikator', formatMult(mult)], ['Auszahlung', `${formatAmount(payout)} KLG`])
+    lines.push(['Multiplikator', formatMult(mult)], ['Auszahlung', `${formatAmount(payout)} ${BRAND.coinCode}`])
     if (round) {
       compare.push({ label: 'Multiplikator', ok: mult === round.multiplier, text: `gespeichert ${formatMult(round.multiplier)}` })
-      compare.push({ label: 'Auszahlung', ok: payout === round.payout, text: `gespeichert ${formatAmount(round.payout)} KLG` })
+      compare.push({ label: 'Auszahlung', ok: payout === round.payout, text: `gespeichert ${formatAmount(round.payout)} ${BRAND.coinCode}` })
     }
   }
   return { hash: sha256Hex(serverSeed), expected: form.hash.trim().toLowerCase() || null, lines, compare }
@@ -130,6 +141,9 @@ export function verify(form: Form, round: Round | null): Check | string {
 function Checker({ version }: { version: number }) {
   const path = usePath()
   const roundId = Number(pathParts(path).query.get('runde')) || null
+  const profileId = useApp((s) => s.profile!.id)
+  const section = useRef<HTMLElement>(null)
+  const verdict = useRef<HTMLDivElement>(null)
   const [form, setForm] = useState<Form>(EMPTY)
   const [round, setRound] = useState<Round | null>(null)
   const [hidden, setHidden] = useState(false)
@@ -140,7 +154,7 @@ function Checker({ version }: { version: number }) {
     void (async () => {
       const r = await getRound(roundId)
       const seed = r && (await getSeed(r.seedId))
-      if (!r || !seed) return toast('Diese Runde ist nicht mehr gespeichert.', 'error')
+      if (!r || !seed || r.profileId !== profileId) return toast('Diese Runde ist nicht mehr gespeichert.', 'error')
       setRound(r)
       setHidden(!seed.revealedAt)
       setResult(null)
@@ -150,8 +164,9 @@ function Checker({ version }: { version: number }) {
       }
       setForm(next)
       if (seed.revealedAt && r.status === 'done') setResult(verify(next, r))
+      requestAnimationFrame(() => section.current?.scrollIntoView({ block: 'start' }))
     })().catch(showError)
-  }, [roundId, version])
+  }, [roundId, version, profileId])
 
   // Jede Änderung löst die Verbindung zur gespeicherten Runde, sonst würden falsche Aktionen nachgespielt
   const change = (c: Partial<Form>, keep = false): void => {
@@ -168,12 +183,37 @@ function Checker({ version }: { version: number }) {
       <input id={`pruef-${key}`} type="text" className="schlicht" value={form[key]} inputMode={props.inputMode} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => change({ [key]: e.target.value }, props.keep)} />
     </div>
   )
+  const outcome = (
+    <div aria-live="polite" ref={verdict}>
+      {typeof result === 'string' && <p className="verlust">{result}</p>}
+      {result && typeof result !== 'string' && (
+        <div className="pruef-ergebnis">
+          <Verdict ok={result.expected === null ? null : result.expected === result.hash} yes="Prüfsumme stimmt" no="Prüfsumme weicht ab" none="Prüfsumme berechnet" text={result.hash} />
+          {result.compare.map((c) => <Verdict key={c.label} ok={c.ok} yes={`${c.label} stimmt`} no={`${c.label} weicht ab`} text={c.text} />)}
+          <Lines lines={result.lines} />
+        </div>
+      )}
+    </div>
+  )
   return (
-    <section className="karte">
+    <section className="karte pruefer" ref={section}>
       <h2>Runde nachrechnen</h2>
       {round && <p className="leise">Runde Nr. {round.id}, {GAME_BY_ID[round.gameId].name}. Deine Aktionen werden mit nachgespielt.</p>}
       {hidden && <p className="hinweistext">Der Server-Seed dieser Runde ist noch geheim. Wechsle oben das Seed-Paar, dann wird er sichtbar und die Runde geprüft.</p>}
-      <form className="pruef-form" onSubmit={(e) => { e.preventDefault(); try { setResult(verify(form, round)) } catch (error) { showError(error) } }}>
+      {/* Eine Runde aus dem Verlauf zeigt ihr Ergebnis zuerst, eigene Eingaben zeigen es unter dem Knopf */}
+      {round && outcome}
+      <form
+        className="pruef-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          try {
+            setResult(verify(form, round))
+            requestAnimationFrame(() => verdict.current?.scrollIntoView({ block: 'nearest' }))
+          } catch (error) {
+            showError(error)
+          }
+        }}
+      >
         <div className="feld">
           <label htmlFor="pruef-spiel">Spiel</label>
           <select id="pruef-spiel" value={form.gameId} onChange={(e) => { const gameId = e.target.value as GameId; change({ gameId, fields: DEFAULT_FIELDS[gameId] }) }}>
@@ -199,16 +239,7 @@ function Checker({ version }: { version: number }) {
         {text('hash', 'Prüfsumme zum Vergleich', { keep: true })}
         <button type="submit" className="knopf akzent">Nachrechnen</button>
       </form>
-      <div aria-live="polite">
-        {typeof result === 'string' && <p className="verlust">{result}</p>}
-        {result && typeof result !== 'string' && (
-          <div className="pruef-ergebnis">
-            <Verdict ok={result.expected === null ? null : result.expected === result.hash} yes="Prüfsumme stimmt" no="Prüfsumme weicht ab" none="Prüfsumme berechnet" text={result.hash} />
-            {result.compare.map((c) => <Verdict key={c.label} ok={c.ok} yes={`${c.label} stimmt`} no={`${c.label} weicht ab`} text={c.text} />)}
-            <Lines lines={result.lines} />
-          </div>
-        )}
-      </div>
+      {!round && outcome}
     </section>
   )
 }

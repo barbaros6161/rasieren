@@ -3,22 +3,7 @@
 @font-face { font-family: 'Barlow Condensed'; src: url('../assets/fonts/barlow-condensed-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 
 :root {
-  --grund: #0b0e12;
-  --flaeche: #141a21;
-  --karte: #1d252e;
-  --karte-hell: #283340;
-  --linie: #2b3641;
-  --text: #e8eef4;
-  --text-leise: #9aa8b6;
-  --akzent: #7fd4f5;
-  --akzent-tief: #2f7f9f;
-  --auf-akzent: #0b0e12;
-  --gewinn: #5fe0a8;
-  --verlust: #ff8a80;
-  --warnung: #f5c76b;
-  --stahl-1: #a9b7c4;
-  --stahl-2: #6d7c8a;
-  --stahl-3: #3a4653;
+  /* Farben kommen aus src/config/brand.ts, siehe vite.config.ts */
   --kante: inset 0 1px 0 rgb(200 222 240 / 0.12);
   --schnitt: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
   --schnitt-klein: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
@@ -83,7 +68,7 @@ ul, ol { list-style: none; padding: 0; }
 }
 .kopf-guthaben b { font-weight: 650; font-size: 15px; white-space: nowrap; }
 .kopf-guthaben small { font-size: 11px; color: var(--text-leise); }
-.kopf-avatar { width: 44px; height: 44px; display: grid; place-items: center; }
+.kopf-avatar { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
 .inhalt { flex: 1; width: 100%; padding: 16px var(--rechts) calc(var(--tabs) + var(--unten) + 24px) var(--links); }
 .tabs {
   position: fixed; inset: auto 0 0; z-index: 20;
@@ -187,6 +172,8 @@ dialog.blatt::backdrop { background: rgb(4 7 10 / 0.68); }
 dialog.blatt[open] { animation: blatt-auf var(--mittel) var(--aus); }
 dialog.blatt[open]::backdrop { animation: einblenden var(--mittel) ease-out; }
 .blatt-kopf { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 6px 20px; background: var(--flaeche); }
+.blatt-kopf h2 { min-width: 0; overflow-wrap: anywhere; }
+.blatt-kopf .symbolknopf { flex: none; }
 .blatt-inhalt { padding: 6px 20px calc(24px + var(--unten)); display: grid; gap: 16px; }
 .blatt-inhalt > * { min-width: 0; }
 @keyframes blatt-auf { from { transform: translateY(24px); opacity: 0; } }
@@ -224,7 +211,8 @@ dialog.blatt[open]::backdrop { animation: einblenden var(--mittel) ease-out; }
   position: relative; min-height: max(45svh, 270px); display: grid; border-radius: 6px; overflow: hidden; isolation: isolate;
   background: radial-gradient(120% 90% at 50% 0%, #1a222b 0%, #11161c 62%, #0e1318 100%); box-shadow: var(--kante);
 }
-.ergebnisse { display: flex; gap: 5px; height: 28px; overflow: hidden; }
+.ergebnisse { display: flex; gap: 5px; height: 28px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.ergebnisse::-webkit-scrollbar { display: none; }
 .ergebnisse li { flex: none; display: grid; place-items: center; min-width: 46px; padding: 0 8px; border-radius: 3px; background: var(--karte); font-size: 12.5px; font-weight: 600; color: var(--text-leise); }
 .ergebnisse li.win { color: var(--gewinn); }
 .ergebnisse li.win::before { content: none; }

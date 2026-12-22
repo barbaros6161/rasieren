@@ -2,6 +2,9 @@ import { LEVELS, type Level } from '../../core/engine/levels.ts'
 import { fairMult } from '../../core/engine/math.ts'
 import { RuleError, type GameEngine, type LadderStatus } from '../../core/engine/types.ts'
 import { payoutFor } from '../../core/money/money.ts'
+import { OVERFLOW_CHANCES } from './config.ts'
+
+export { OVERFLOW_CHANCES }
 
 export interface OverflowOptions {
   level: Level
@@ -23,14 +26,6 @@ export interface OverflowView {
   nextMult: number | null
   /** Chance der nächsten Füllung in Prozent */
   nextChance: number | null
-}
-
-/** Chance je Füllung in Prozent, dass die Schale hält. Verbindlich laut Spec 6.13. */
-export const OVERFLOW_CHANCES: Record<Level, readonly number[]> = {
-  leicht: [95, 92, 88, 84, 79, 74, 68, 62, 55, 48],
-  mittel: [85, 78, 71, 64, 57, 50, 43, 36],
-  schwer: [60, 52, 45, 38, 32, 26],
-  extrem: [10, 8, 6, 5],
 }
 
 export function overflowMult(level: Level, fills: number): number {

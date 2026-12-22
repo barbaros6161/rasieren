@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../../app/store.ts'
 import { formatAmount, formatMult, payoutFor } from '../../core/money/money.ts'
@@ -26,7 +27,13 @@ function Live({ text }: { text: () => string }) {
 const seconds = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const countdown = (): string => `Start in ${seconds.format(Math.max(0, useCrash.getState().startAt - Date.now()) / 1000)} s`
 const current = (): number => crashValue(Date.now() - useCrash.getState().startAt)
-const cashLabel = (): string => `Auszahlen ${formatAmount(payoutFor(useCrash.getState().own?.stake ?? 0, current() * 100))} KLG`
+const cashLabel = (): string => `Auszahlen ${formatAmount(payoutFor(useCrash.getState().own?.stake ?? 0, current() * 100))} ${BRAND.coinCode}`
+
+/** Balken der Einsatzphase. Startet nach einer Rückkehr dort, wo die Systemzeit steht. */
+function BettingBar({ startAt }: { startAt: number }) {
+  const [delay] = useState(() => Math.min(0, startAt - BETTING_MS - Date.now()))
+  return <div className="crash-balken" style={{ animationDuration: `${BETTING_MS}ms`, animationDelay: `${delay}ms` }} aria-hidden="true" />
+}
 
 function Bots() {
   const { bots, phase, startAt, crashPoint } = useCrash()
@@ -73,7 +80,7 @@ export default function View() {
   const main: MainButton = open
     ? phase === 'running'
       ? { label: <Live text={cashLabel} />, kind: 'cash', disabled: !exitable, onPress: pressExit }
-      : { label: 'Gesetzt', sub: `${formatAmount(own.stake)} KLG`, kind: 'quiet', disabled: true, onPress: () => undefined }
+      : { label: 'Gesetzt', sub: `${formatAmount(own.stake)} ${BRAND.coinCode}`, kind: 'quiet', disabled: true, onPress: () => undefined }
     : booking
       ? { label: 'Gesetzt', kind: 'quiet', disabled: true, onPress: () => undefined }
       : queued
@@ -84,7 +91,7 @@ export default function View() {
 
   const status = own?.done
     ? own.exit !== null
-      ? <span className="gewinn num">Ausgestiegen bei {formatMult(own.exit * 100)}, +{formatAmount(own.payout)} KLG</span>
+      ? <span className="gewinn num">Ausgestiegen bei {formatMult(own.exit * 100)}, +{formatAmount(own.payout)} {BRAND.coinCode}</span>
       : <span className="verlust">Abgebrochen, Einsatz verloren</span>
     : phase === 'crashed'
       ? <span className="verlust">Abgebrochen</span>
@@ -114,7 +121,7 @@ export default function View() {
         <div className="crash" data-phase={phase}>
           <Curve />
           <p className="crash-status">{status}</p>
-          {phase === 'betting' && bots && <div className="crash-balken" key={startAt} style={{ animationDuration: `${BETTING_MS}ms` }} aria-hidden="true" />}
+          {phase === 'betting' && bots && <BettingBar key={startAt} startAt={startAt} />}
         </div>
       }
     />

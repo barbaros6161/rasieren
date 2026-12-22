@@ -2,6 +2,9 @@ import { LEVELS, type Level } from '../../core/engine/levels.ts'
 import { fairMult } from '../../core/engine/math.ts'
 import { RuleError, type GameEngine, type LadderStatus } from '../../core/engine/types.ts'
 import { payoutFor } from '../../core/money/money.ts'
+import { PENALTY_COVERED, PENALTY_SHOTS, PENALTY_ZONES } from './config.ts'
+
+export { PENALTY_COVERED, PENALTY_SHOTS, PENALTY_ZONES }
 
 export interface PenaltyOptions {
   level: Level
@@ -26,11 +29,6 @@ export interface PenaltyView {
   mult: number
   nextMult: number | null
 }
-
-export const PENALTY_SHOTS = 8
-export const PENALTY_ZONES = 5
-/** Zonen, die der Torwart abdeckt */
-export const PENALTY_COVERED: Record<Level, number> = { leicht: 1, mittel: 2, schwer: 3, extrem: 4 }
 
 export const penaltyMult = (level: Level, goals: number): number =>
   goals === 0 ? 0 : fairMult(BigInt(PENALTY_ZONES - PENALTY_COVERED[level]) ** BigInt(goals), BigInt(PENALTY_ZONES) ** BigInt(goals))

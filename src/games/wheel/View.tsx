@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { memo, useRef, useState, type Ref } from 'react'
 import { play } from '../../core/audio/audio.ts'
 import { formatAmount, formatMult, payoutFor } from '../../core/money/money.ts'
@@ -58,7 +59,8 @@ export default function View() {
       const from = angle.current
       // Zufällige Stelle im Segment, mindestens 15 % seiner Breite von der Kante entfernt
       const target = -view.index * step + (Math.random() - 0.5) * 0.7 * step
-      const calm = clock.turbo || matchMedia('(prefers-reduced-motion: reduce)').matches
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+      const calm = clock.turbo || still
       const way = mod(target - from - 120, 360) + 120 + (calm ? 0 : 720)
       let last = mod(Math.round(-from / step), segments)
       let ticked = 0
@@ -78,7 +80,7 @@ export default function View() {
         if (disc.current) disc.current.style.transform = `rotate(${angle.current}deg)`
         // Jeder Stift biegt den Zeiger mit, bis das Rad steht
         const passed = mod(now / step + 0.5, 1)
-        if (pointer.current) pointer.current.style.transform = `rotate(${(-15 * (1 - passed) * Math.sqrt(1 - t)).toFixed(2)}deg)`
+        if (pointer.current && !still) pointer.current.style.transform = `rotate(${(-15 * (1 - passed) * Math.sqrt(1 - t)).toFixed(2)}deg)`
       })
     },
   })
@@ -100,7 +102,7 @@ export default function View() {
       id="gluecksrad"
       locked={locked}
       stake={{ value: game.stake, onChange: game.setStake }}
-      main={{ label: 'Drehen', sub: `Zahlt bis zu ${formatAmount(payoutFor(game.stake, best))} KLG`, kind: 'bet', disabled: game.status !== 'idle', onPress: () => void game.bet() }}
+      main={{ label: 'Drehen', sub: `Zahlt bis zu ${formatAmount(payoutFor(game.stake, best))} ${BRAND.coinCode}`, kind: 'bet', disabled: game.status !== 'idle', onPress: () => void game.bet() }}
       auto={game.auto}
       recent={game.recent}
       onSkip={game.skip}
@@ -121,7 +123,7 @@ export default function View() {
                 : (
                   <>
                     <b className={result?.outcome === 'win' ? 'gewinn' : result?.payout === 0 ? 'verlust' : ''}>{formatMult(mult * 100)}</b>
-                    <small className={result?.outcome === 'win' ? 'gewinn' : ''}>{!result ? 'dreht' : result.payout === 0 ? 'Verloren' : `+${formatAmount(result.payout)} KLG`}</small>
+                    <small className={result?.outcome === 'win' ? 'gewinn' : ''}>{!result ? 'dreht' : result.payout === 0 ? 'Verloren' : `+${formatAmount(result.payout)} ${BRAND.coinCode}`}</small>
                   </>
                 )}
             </div>

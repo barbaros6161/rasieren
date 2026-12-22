@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useEffect, useState } from 'react'
 import { showError } from '../../app/store.ts'
 import type { GameEngine } from '../../core/engine/types.ts'
@@ -31,7 +32,7 @@ export function RoundSheet({ roundId, onClose }: { roundId: number; onClose: () 
   if (data === 'missing') return <Sheet title="Runde" onClose={onClose}><p>Diese Runde ist nicht mehr im Detail gespeichert.</p></Sheet>
   const { round, seed } = data
   const open = round.status === 'open'
-  const net = round.payout - round.stake
+  const net = (round.credited ?? round.payout) - round.stake
   const engine = ENGINES[round.gameId] as unknown as GameEngine<unknown, unknown, unknown>
   return (
     <Sheet title={GAME_BY_ID[round.gameId].name} onClose={onClose}>
@@ -39,11 +40,12 @@ export function RoundSheet({ roundId, onClose }: { roundId: number; onClose: () 
         lines={[
           ['Runde', `Nr. ${round.id}`],
           ['Zeit', when.format(round.time)],
-          ['Einsatz', `${formatAmount(round.stake)} KLG`],
+          ['Einsatz', `${formatAmount(round.stake)} ${BRAND.coinCode}`],
           ...(open ? [['Stand', 'Läuft noch'] as Line] : [
             ['Multiplikator', formatMult(round.multiplier)] as Line,
-            ['Auszahlung', `${formatAmount(round.payout)} KLG`] as Line,
-            ['Netto', `${formatSigned(net)} KLG`] as Line,
+            ['Auszahlung', `${formatAmount(round.payout)} ${BRAND.coinCode}`] as Line,
+            ...(round.credited === undefined ? [] : [['Gutgeschrieben bis zum Höchstguthaben', `${formatAmount(round.credited)} ${BRAND.coinCode}`] as Line]),
+            ['Netto', `${formatSigned(net)} ${BRAND.coinCode}`] as Line,
           ]),
           ...describeOptions(round.gameId, round.options),
           // Bei offenen Runden würde die Neuberechnung verdeckte Felder verraten

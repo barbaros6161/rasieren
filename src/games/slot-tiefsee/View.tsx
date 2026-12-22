@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useState, type ReactNode } from 'react'
 import { announce } from '../../app/store.ts'
 import { play } from '../../core/audio/audio.ts'
@@ -42,6 +43,7 @@ export default function View() {
   useSlotMusic('tiefsee')
   const [shown, setShown] = useState(START)
   const game = useGame<SlotOptions, SeaState, never, SeaState>(seaEngine, {
+    bigWins: true,
     defaults: {},
     async present(view, clock, { stake }) {
       const show = (change: Partial<Shown>): void => setShown((s) => ({ ...s, ...change }))
@@ -136,9 +138,9 @@ export default function View() {
             <p>
               <small>{note}</small>
               {last && last.payout > 0 ? (
-                <b className={last.outcome === 'win' ? 'gewinn' : ''}>{last.outcome === 'win' ? '+' : ''}{formatAmount(last.payout)} KLG · {formatMult(last.mult)}</b>
+                <b className={last.outcome === 'win' ? 'gewinn' : ''}>{last.outcome === 'win' ? '+' : ''}{formatAmount(last.payout)} {BRAND.coinCode} · {formatMult(last.mult)}</b>
               ) : busy && nr > 0 ? (
-                <b className={shown.sum * 100 > E4 ? 'gewinn' : ''}>{formatAmount(payoutFor(shown.stake, shown.sum * 100))} KLG</b>
+                <b className={shown.sum * 100 > E4 ? 'gewinn' : ''}>{formatAmount(payoutFor(shown.stake, shown.sum * 100))} {BRAND.coinCode}</b>
               ) : busy && shown.pay > 0 && <b>{formatMult(shown.pay * 100)}</b>}
             </p>
             {busy && deep && <button type="button" onClick={(e) => { e.stopPropagation(); game.skip() }}>Überspringen</button>}
@@ -150,7 +152,7 @@ export default function View() {
               <span>Alle Liniengewinne zählen ×{S2_MULT}</span>
             </div>
           )}
-          <BigWin result={last} />
+          <BigWin result={last} onClose={game.skip} />
         </div>
       }
     />

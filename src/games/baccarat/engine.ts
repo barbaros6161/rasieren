@@ -1,6 +1,9 @@
 import { drawCard, newShoe, type Card } from '../../core/engine/cards.ts'
 import { instant, type GameEngine } from '../../core/engine/types.ts'
 import { payoutFor } from '../../core/money/money.ts'
+import { BACCARAT_BETS, BACCARAT_LABEL, BACCARAT_PAYS } from './config.ts'
+
+export { BACCARAT_BETS, BACCARAT_LABEL, BACCARAT_PAYS }
 
 export type BaccaratBet = 'spieler' | 'bank' | 'gleich'
 export interface BaccaratOptions {
@@ -14,11 +17,6 @@ export interface BaccaratState {
   winner: BaccaratBet
   payout: number
 }
-
-export const BACCARAT_BETS: readonly BaccaratBet[] = ['spieler', 'gleich', 'bank']
-export const BACCARAT_LABEL: Record<BaccaratBet, string> = { spieler: 'Spieler', bank: 'Bank', gleich: 'Unentschieden' }
-/** Auszahlung inklusive Einsatz in Zehntausendsteln */
-export const BACCARAT_PAYS: Record<BaccaratBet, number> = { spieler: 20_000, bank: 19_500, gleich: 100_000 }
 
 export const cardPoints = (card: Card): number => (card.rank >= 10 ? 0 : card.rank)
 export const handTotal = (cards: readonly Card[]): number => cards.reduce((a, c) => a + cardPoints(c), 0) % 10

@@ -4,6 +4,7 @@ import { changeSettings, useSettings } from '../../app/store.ts'
 import { BRAND } from '../../config/brand.ts'
 import { play } from '../../core/audio/audio.ts'
 import { Slider, Toggle } from '../../ui/controls.tsx'
+import { Licenses } from './Licenses.tsx'
 import { ExportButton, ImportButton } from '../profile/Backup.tsx'
 
 const KEYS: [string, string][] = [
@@ -16,6 +17,7 @@ const KEYS: [string, string][] = [
 ]
 
 export default function Settings() {
+  const [licenses, setLicenses] = useState(false)
   const s = useSettings()
   const pwa = usePwa()
   const [persistent, setPersistent] = useState<boolean | null>(null)
@@ -51,6 +53,8 @@ export default function Settings() {
           <tr><td>Version</td><td>{__APP_VERSION__}</td></tr>
         </tbody></table>
         <p className="leise klein">{BRAND.name} arbeitet nur mit Spielgeld. {BRAND.coinName} haben keinen Wert und lassen sich nicht auszahlen. Schriften: Inter und Barlow Condensed, SIL Open Font License 1.1.</p>
+        <button type="button" className="knopf geist" onClick={() => setLicenses(true)}>Lizenzen anzeigen</button>
+        {licenses && <Licenses onClose={() => setLicenses(false)} />}
       </section>
     </div>
   )

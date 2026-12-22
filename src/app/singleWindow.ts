@@ -11,7 +11,15 @@ const hold = (): Promise<void> => {
   // Sperre halten, bis das Fenster geschlossen oder die Sperre übernommen wird
   return new Promise<void>(() => undefined)
 }
-const lost = (): void => useSeat.setState({ active: false })
+/**
+ * Ein anderes Fenster spielt. Schließt es sich, übernimmt dieses von selbst.
+ * Der Zeitgeber ist nötig: Auch beim Schließen geht die Sperre verloren, und jede neue Anfrage scheitert
+ * dann sofort. Ohne Pause würde daraus eine Endlosschleife, in WebKit hing so jedes Neuladen.
+ */
+const lost = (): void => {
+  useSeat.setState({ active: false })
+  setTimeout(() => void navigator.locks.request(LOCK, hold).catch(lost), 300)
+}
 
 function start(): void {
   if (started) return
@@ -25,8 +33,6 @@ function start(): void {
     .request(LOCK, { ifAvailable: true }, (lock) => {
       if (lock) return hold()
       lost()
-      // Schließt sich das andere Fenster, übernimmt dieses von selbst
-      void navigator.locks.request(LOCK, hold).catch(lost)
       return undefined
     })
     .catch(lost)

@@ -15,6 +15,8 @@ describe('Auto-Bet', () => {
     expect(changeStakes({ a: 100, b: 55 }, 10)).toEqual({ a: 110, b: 60 })
     expect(changeStakes({ a: 150, b: 1 }, -50)).toEqual({ a: 150, b: 1 })
     expect(changeStakes({ a: 80, b: 40 }, -50)).toEqual({ a: 80, b: 40 })
+    // Auch eine einzelne Tischwette bleibt stehen, statt auf 1,00 zu fallen
+    expect(changeStakes({ n7: 150 }, -50)).toEqual({ n7: 150 })
   })
   it('lässt den Einsatz bei Gleichstand stehen', () => {
     const c = config({ onLoss: { mode: 'change', percent: 100 } })

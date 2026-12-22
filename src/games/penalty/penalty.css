@@ -10,8 +10,6 @@
 @keyframes penalty-ein { from { opacity: 0; } }
 
 /* Flug: Ball und Torwart starten aus der Mitte und kommen gleichzeitig an */
-.penalty-bild { --flug: 390ms; }
-.penalty-bild.schnell { --flug: 65ms; }
 .fliegt .penalty-ball { animation: penalty-flug var(--flug) cubic-bezier(0.25, 0.55, 0.4, 1) backwards; }
 .fliegt .penalty-drall { animation: penalty-drall var(--flug) ease-out; }
 .fliegt .penalty-torwart { animation: penalty-sprung var(--flug) cubic-bezier(0.5, 0, 0.3, 1) backwards; }

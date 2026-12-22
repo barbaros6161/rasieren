@@ -3,20 +3,26 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { AVATAR_COUNT } from '../config/brand.ts'
+import { AVATARS } from './Avatar.tsx'
 import { Segmented, StakeField } from './controls.tsx'
 
 afterEach(cleanup)
 
-function Stake({ balance = 5_000 }: { balance?: number }) {
+function Stake({ available = 5_000 }: { available?: number }) {
   const [value, setValue] = useState(1_000)
   return (
     <>
-      <StakeField value={value} onChange={setValue} balance={balance} />
+      <StakeField value={value} onChange={setValue} available={available} />
       <output>{value}</output>
     </>
   )
 }
 const value = (): number => Number(screen.getByRole('status').textContent)
+
+it('hat so viele Avatare, wie der Import erlaubt', () => {
+  expect(AVATARS).toHaveLength(AVATAR_COUNT)
+})
 
 describe('Einsatzfeld', () => {
   it('nimmt Komma und Punkt an und schneidet nach zwei Stellen ab', async () => {
@@ -42,15 +48,29 @@ describe('Einsatzfeld', () => {
     await user.clear(input)
     await user.type(input, '99999999999999999999')
     expect(value()).toBe(10_000_000)
+    await user.tab()
     await user.clear(input)
     await user.type(input, 'abc')
     await user.tab()
     expect(value()).toBe(10_000_000)
   })
 
+  it('stellt beim Leeren den vorigen Einsatz wieder her', async () => {
+    const user = userEvent.setup()
+    render(<Stake />)
+    const input = screen.getByLabelText('Einsatz')
+    await user.clear(input)
+    await user.type(input, '25')
+    expect(value()).toBe(2_500)
+    await user.clear(input)
+    await user.tab()
+    expect(value()).toBe(1_000)
+    expect(input).toHaveProperty('value', '10,00')
+  })
+
   it('halbiert, verdoppelt und setzt das Guthaben', async () => {
     const user = userEvent.setup()
-    render(<Stake balance={4_321} />)
+    render(<Stake available={4_321} />)
     await user.click(screen.getByLabelText('Einsatz halbieren'))
     expect(value()).toBe(500)
     await user.click(screen.getByLabelText('Einsatz verdoppeln'))

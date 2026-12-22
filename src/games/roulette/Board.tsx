@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { memo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { E4, formatAmount, formatMult } from '../../core/money/money.ts'
 import { PlacedChip } from './chips.tsx'
@@ -73,7 +74,7 @@ const bind = (key: string, bets: Bets, tab: string, on = true) => {
     'data-aktiv': on || undefined,
     tabIndex: on && key === tab ? 0 : -1,
     'aria-hidden': on ? undefined : true,
-    'aria-label': `${info.label}${color}, zahlt ${formatMult(info.pays * E4)}${bets[key] ? `, ${formatAmount(bets[key])} KLG gesetzt` : ''}`,
+    'aria-label': `${info.label}${color}, zahlt ${formatMult(info.pays * E4)}${bets[key] ? `, ${formatAmount(bets[key])} ${BRAND.coinCode} gesetzt` : ''}`,
   }
 }
 

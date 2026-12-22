@@ -5,7 +5,7 @@ export const test = base.extend<{ watch: void }>({
   watch: [async ({ page, baseURL }, use) => {
     const problems: string[] = []
     const origin = new URL(baseURL!).origin
-    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text()) })
+    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.text()} (${m.location().url})`) })
     page.on('pageerror', (e) => problems.push(String(e)))
     page.on('request', (r) => { if (!r.url().startsWith(origin) && !/^(blob|data):/.test(r.url())) problems.push(`Fremde Adresse: ${r.url()}`) })
     await use()

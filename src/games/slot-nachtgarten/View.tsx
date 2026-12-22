@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useMemo, useState } from 'react'
 import { play } from '../../core/audio/audio.ts'
 import { formatAmount, formatMult } from '../../core/money/money.ts'
@@ -17,6 +18,7 @@ export default function View() {
   useSlotMusic('nachtgarten')
   const [stopped, setStopped] = useState(3)
   const game = useGame<SlotOptions, GardenState, never, GardenState>(gardenEngine, {
+    bigWins: true,
     defaults: {},
     async present(_view, clock) {
       setStopped(0)
@@ -47,12 +49,12 @@ export default function View() {
           <Reels grid={view?.grid ?? IDLE} symbols={GARDEN_SYMBOLS} names={S1_SYMBOLS} stopped={stopped} hits={hits} lines={showWins ? view.wins.map((w) => S1_LINES[w.line]!.slice(0, w.count)) : []} />
           <p className="automat-fuss num">
             {last && last.payout > 0 ? (
-              <span className={last.outcome === 'win' ? 'gewinn' : ''}>{last.outcome === 'win' ? '+' : ''}{formatAmount(last.payout)} KLG · {formatMult(last.mult)}</span>
+              <span className={last.outcome === 'win' ? 'gewinn' : ''}>{last.outcome === 'win' ? '+' : ''}{formatAmount(last.payout)} {BRAND.coinCode} · {formatMult(last.mult)}</span>
             ) : (
               <span className="leise">{last ? 'Kein Gewinn' : game.status === 'busy' ? ' ' : 'Drei gleiche auf einer Linie gewinnen'}</span>
             )}
           </p>
-          <BigWin result={last} />
+          <BigWin result={last} onClose={game.skip} />
         </div>
       }
     />

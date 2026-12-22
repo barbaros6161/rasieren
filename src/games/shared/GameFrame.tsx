@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { changeSettings, openTopUp, useApp, useBalance } from '../../app/store.ts'
 import { LIMITS } from '../../config/limits.ts'
@@ -26,7 +27,7 @@ interface FrameProps {
   /** Spieleigene Optionen */
   controls?: ReactNode
   /** Ohne Angabe zeigt der Rahmen kein Einsatzfeld (Spiele mit eigenen Wetten) */
-  stake?: { value: number; onChange: (v: number) => void }
+  stake?: { value: number; onChange: (v: number) => void; /** Anderweitig gebundener Teil des Guthabens, zählt bei „Max“ nicht mit */ reserved?: number }
   /** Sperrt Einsatz und Umschalter, solange eine Runde läuft */
   locked: boolean
   main: MainButton
@@ -57,7 +58,7 @@ const StepField = ({ label, value, onChange, disabled }: { label: string; value:
       disabled={disabled}
       value={value.mode}
       onChange={(mode) => onChange(mode === 'reset' ? { mode } : { mode, percent: 100 })}
-      options={[{ value: 'reset', label: 'Zurück' }, { value: 'change', label: 'Ändern' }]}
+      options={[{ value: 'reset', label: 'Zurücksetzen' }, { value: 'change', label: 'Ändern' }]}
     />
     {value.mode === 'change' && (
       <SignedPercent value={value.percent} disabled={disabled} onChange={(percent) => onChange({ mode: 'change', percent })} />
@@ -66,7 +67,9 @@ const StepField = ({ label, value, onChange, disabled }: { label: string; value:
 )
 
 function SignedPercent({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled: boolean }) {
-  const down = value < 0
+  // Bei 0 bleibt die Richtung stehen, sonst würde aus „Senken um 05“ beim Tippen ein Erhöhen
+  const [falling, setFalling] = useState(value < 0)
+  const down = value === 0 ? falling : value < 0
   return (
     <DecimalField
       label={down ? 'Senken um' : 'Erhöhen um'}
@@ -76,8 +79,8 @@ function SignedPercent({ value, onChange, disabled }: { value: number; onChange:
       value={Math.abs(value)}
       disabled={disabled}
       unit="%"
-      onChange={(v) => onChange(down ? -v || 0 : v)}
-      extra={<button type="button" disabled={disabled} aria-label="Zwischen Erhöhen und Senken wechseln" onClick={() => onChange(clamp(-value || (down ? 0 : -1), -99, 1000))}>±</button>}
+      onChange={(v) => { setFalling(down); onChange(down ? -v || 0 : v) }}
+      extra={<button type="button" disabled={disabled} aria-label="Zwischen Erhöhen und Senken wechseln" onClick={() => { setFalling(!down); onChange(clamp(-value || 0, -99, 1000)) }}>±</button>}
     />
   )
 }
@@ -97,8 +100,8 @@ function AutoPanel({ auto }: { auto: AutoState }) {
       {c.rounds !== null && (
         <DecimalField label="Anzahl der Runden" digits={0} min={1} max={LIMITS.maxAutoRounds} value={c.rounds} disabled={auto.running} onChange={(rounds) => set({ rounds })} />
       )}
-      <StepField label="Nach Gewinn" value={c.onWin} disabled={auto.running} onChange={(onWin) => set({ onWin })} />
-      <StepField label="Nach Verlust" value={c.onLoss} disabled={auto.running} onChange={(onLoss) => set({ onLoss })} />
+      <StepField label="Einsatz nach Gewinn" value={c.onWin} disabled={auto.running} onChange={(onWin) => set({ onWin })} />
+      <StepField label="Einsatz nach Verlust" value={c.onLoss} disabled={auto.running} onChange={(onLoss) => set({ onLoss })} />
       <div className="zeile">
         <DecimalField label="Stopp bei Gewinn" min={0} max={LIMITS.maxBalance} value={c.stopProfit ?? 0} disabled={auto.running} hint={c.stopProfit ? undefined : 'aus'} onChange={(v) => set({ stopProfit: v || null })} />
         <DecimalField label="Stopp bei Verlust" min={0} max={LIMITS.maxBalance} value={c.stopLoss ?? 0} disabled={auto.running} hint={c.stopLoss ? undefined : 'aus'} onChange={(v) => set({ stopLoss: v || null })} />
@@ -106,6 +109,8 @@ function AutoPanel({ auto }: { auto: AutoState }) {
     </div>
   )
 }
+
+const DOUBLE_TAP_MS = 350
 
 /** Merkt sich, ob der Fokus per Tastatur gesetzt wurde. Nur dann gehört die Leertaste dem fokussierten Element. */
 let keyboardFocus = false
@@ -133,9 +138,18 @@ export function GameFrame(p: FrameProps) {
         ? { label: 'Serie starten', kind: 'bet', disabled: p.locked || Boolean(p.autoBlocked), sub: p.autoBlocked ?? undefined, onPress: auto!.start }
         : p.main
 
-  const live = useRef({ main, p, stake, balance, settings, blocked: false })
+  // Ändert der Knopf seine Bedeutung, gilt der zweite Tipp eines Doppeltipps noch der alten: Er zählt nicht
+  const meaning = useRef({ kind: main.kind, since: -Infinity })
   useLayoutEffect(() => {
-    live.current = { main, p, stake, balance, settings, blocked: sheet !== null }
+    if (meaning.current.kind !== main.kind) meaning.current = { kind: main.kind, since: performance.now() }
+  }, [main.kind])
+  const press = (): void => {
+    if (performance.now() - meaning.current.since >= DOUBLE_TAP_MS) main.onPress()
+  }
+
+  const live = useRef({ main, press, p, stake, balance, settings, blocked: false })
+  useLayoutEffect(() => {
+    live.current = { main, press, p, stake, balance, settings, blocked: sheet !== null }
   })
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -148,12 +162,12 @@ export function GameFrame(p: FrameProps) {
         if (keyboardFocus && el instanceof HTMLElement && el !== document.body && el.matches('button, a, input, select, [tabindex]')) return
         e.preventDefault()
         if (el instanceof HTMLElement) el.blur()
-        if (!l.main.disabled) l.main.onPress()
+        if (!l.main.disabled) l.press()
         else l.p.onSkip?.()
       } else if ((key === 'a' || key === 'd') && l.p.stake && !l.p.locked && !l.p.auto?.running) {
         l.p.stake.onChange(clamp(key === 'a' ? Math.floor(l.stake / 2) : l.stake * 2, LIMITS.minStake, LIMITS.maxStake))
       } else if ((key === 'a' || key === 'd') && l.p.onScale && !l.p.locked && !l.p.auto?.running) l.p.onScale(key === 'a' ? -50 : 100)
-      else if (key === 't') void changeSettings({ turbo: !l.settings.turbo })
+      else if (key === 't' && l.p.id !== 'crash') void changeSettings({ turbo: !l.settings.turbo })
       else if (key === 'm') void changeSettings({ sound: !l.settings.sound })
       else if (/^[1-9]$/.test(key)) l.p.onNumber?.(Number(key))
     }
@@ -193,19 +207,19 @@ export function GameFrame(p: FrameProps) {
         {auto && (
           <Segmented hideLabel label="Spielweise" disabled={fixed} value={autoMode ? 'auto' : 'manual'} onChange={auto.setMode} options={[{ value: 'manual', label: 'Manuell' }, { value: 'auto', label: 'Auto' }]} />
         )}
-        {p.stake && <StakeField value={p.stake.value} onChange={p.stake.onChange} balance={balance} disabled={fixed} />}
+        {p.stake && <StakeField value={p.stake.value} onChange={p.stake.onChange} available={balance - (p.stake.reserved ?? 0)} disabled={fixed} />}
         {p.controls}
         {autoMode && p.autoControls}
         {autoMode && <AutoPanel auto={auto!} />}
         {auto && (auto.running || (autoMode && auto.played > 0)) && (
           <p className="auto-stand num" role="status">
             <span className="leise">{auto.played} {auto.played === 1 ? 'Runde' : 'Runden'}</span>
-            <b className={auto.net > 0 ? 'gewinn' : auto.net < 0 ? 'verlust' : ''}>{auto.net > 0 ? '+' : auto.net < 0 ? '−' : ''}{formatAmount(Math.abs(auto.net))} KLG</b>
+            <b className={auto.net > 0 ? 'gewinn' : auto.net < 0 ? 'verlust' : ''}>{auto.net > 0 ? '+' : auto.net < 0 ? '−' : ''}{formatAmount(Math.abs(auto.net))} {BRAND.coinCode}</b>
           </p>
         )}
         <div className="haupt">
           {!auto?.running && p.secondary}
-          <button type="button" className={`hauptknopf ${main.kind === 'cash' ? 'kasse' : main.kind === 'quiet' ? 'ruhig' : ''}`} disabled={main.disabled} onClick={main.onPress}>
+          <button type="button" className={`hauptknopf ${main.kind === 'cash' ? 'kasse' : main.kind === 'quiet' ? 'ruhig' : ''}`} disabled={main.disabled} onClick={press}>
             <span className="num">{main.label}</span>
             {main.sub && <small className="num">{main.sub}</small>}
           </button>
@@ -232,7 +246,7 @@ export function ResultBadge({ result }: { result: PlayResult | null }) {
   return (
     <div className="ergebnis-marke num" key={result.id}>
       <b className={win ? 'gewinn' : ''}>{formatMult(result.mult)}</b>
-      <span className={win ? 'gewinn' : 'leise'}>{win ? '+' : ''}{formatAmount(result.payout)} KLG</span>
+      <span className={win ? 'gewinn' : 'leise'}>{win ? '+' : ''}{formatAmount(result.payout)} {BRAND.coinCode}</span>
     </div>
   )
 }

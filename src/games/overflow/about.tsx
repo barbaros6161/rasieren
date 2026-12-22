@@ -31,7 +31,7 @@ export const Rules = () => (
     </ul>
     <h3>Multiplikator und Chance je Füllung</h3>
     <div className="rollbar">
-      <table className="tabelle">
+      <table className="tabelle eng">
         <thead><tr><th>Nr.</th>{LEVELS.map((l) => <th key={l}>{LEVEL_LABEL[l]}</th>)}</tr></thead>
         <tbody>
           {ROWS.map((i) => (

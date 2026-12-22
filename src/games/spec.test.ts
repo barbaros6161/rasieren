@@ -17,7 +17,7 @@ import { parcoursMult, PARCOURS_TRAPS } from './parcours/engine.ts'
 import { rpsMult } from './rps/engine.ts'
 import { hiloChoices, hiloHit, hiloMult } from './hilo/engine.ts'
 import { ROULETTE_BETS, rouletteEngine } from './roulette/engine.ts'
-import { bankerDraws } from './baccarat/engine.ts'
+import { BACCARAT_PAYS, bankerDraws } from './baccarat/engine.ts'
 import { crashTime, crashValue } from './crash/engine.ts'
 import { limboEngine } from './limbo/engine.ts'
 import { minesEngine } from './mines/engine.ts'
@@ -134,6 +134,12 @@ describe('Auszahlungstabellen', () => {
         expect(ring).toHaveLength(n)
         for (const [mult, count] of WHEEL_PARTS[risk][n]) expect(ring.filter((x) => x === mult)).toHaveLength(count)
         expect(ring.reduce((a, b) => a + b, 0)).toBe(99 * n)
+        if (risk === 'schwer') continue
+        // Gleiche Werte liegen auseinander: Nullen höchstens zu zweit, alles andere einzeln
+        ring.forEach((x, i) => {
+          const next = [ring[(i + 1) % n], ring[(i + 2) % n]]
+          expect(x === next[0] && (x !== 0 || x === next[1]), `${risk} ${n}, Segment ${i}`).toBe(false)
+        })
       }
   })
 
@@ -227,8 +233,9 @@ describe('Auszahlungstabellen', () => {
         else end(next, bank, e)
       })
     }))))
-    expect(pct(chance.spieler * 2 + chance.gleich)).toBe('98.76')
-    expect(pct(chance.bank * 1.95 + chance.gleich)).toBe('98.94')
-    expect(pct(chance.gleich * 10)).toBe('95.16')
+    const times = (bet: keyof typeof BACCARAT_PAYS): number => BACCARAT_PAYS[bet] / 10_000
+    expect(pct(chance.spieler * times('spieler') + chance.gleich)).toBe('98.76')
+    expect(pct(chance.bank * times('bank') + chance.gleich)).toBe('98.94')
+    expect(pct(chance.gleich * times('gleich'))).toBe('95.16')
   })
 })

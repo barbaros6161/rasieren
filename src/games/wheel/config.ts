@@ -27,33 +27,29 @@ export const WHEEL_PARTS: Record<WheelRisk, Record<WheelSegments, readonly Part[
   },
 }
 
+const repeat = (part: readonly number[], times: number): number[] => Array.from({ length: times }, () => part).flat()
+const single = (size: number, mult: number): number[] => [mult, ...Array.from({ length: size - 1 }, () => 0)]
+
 /**
- * Feste Reihenfolge: Jeder Wert wird gleichmäßig über das Rad verteilt, seltene Werte zuerst.
- * Das Ergebnis hängt nur von der Tabelle ab und ist damit konstant.
+ * Rad im Uhrzeigersinn, Werte in Hundertsteln. Die Reihenfolge wurde einmal so gesucht, dass gleiche Werte
+ * möglichst weit auseinanderliegen: Nullen stehen höchstens zu zweit, alle anderen Werte immer einzeln.
+ * Eine Änderung verschiebt die Ergebnisse alter Runden und braucht eine neue rulesVersion.
  */
-function arrange(parts: readonly Part[], size: number): number[] {
-  const ring: (number | null)[] = Array.from({ length: size }, () => null)
-  const sorted = [...parts].sort((a, b) => a[1] - b[1] || b[0] - a[0])
-  sorted.forEach(([mult, count], group) => {
-    for (let i = 0; i < count; i++) {
-      let pos = Math.floor((i * size) / count + (group * size) / (count * sorted.length)) % size
-      while (ring[pos] !== null) pos = (pos + 1) % size
-      ring[pos] = mult
-    }
-  })
-  return ring.map((v) => v ?? 0)
-}
-
-const build = (risk: WheelRisk): Record<WheelSegments, readonly number[]> => ({
-  10: arrange(WHEEL_PARTS[risk][10], 10),
-  20: arrange(WHEEL_PARTS[risk][20], 20),
-  30: arrange(WHEEL_PARTS[risk][30], 30),
-  50: arrange(WHEEL_PARTS[risk][50], 50),
-})
-
-/** Rad im Uhrzeigersinn, Werte in Hundertsteln */
 export const WHEEL_RING: Record<WheelRisk, Record<WheelSegments, readonly number[]>> = {
-  leicht: build('leicht'),
-  mittel: build('mittel'),
-  schwer: build('schwer'),
+  leicht: {
+    10: repeat([145, 110, 130, 0, 110], 2),
+    20: repeat([145, 110, 0, 130, 110], 4),
+    30: repeat([145, 110, 0, 110, 130], 6),
+    50: repeat([145, 130, 110, 0, 110], 10),
+  },
+  mittel: {
+    10: [300, 0, 150, 0, 200, 0, 190, 0, 150, 0],
+    20: [600, 0, 200, 0, 150, 0, 180, 0, 150, 0, 200, 0, 0, 150, 0, 0, 200, 0, 150, 0],
+    30: [1000, 0, 150, 0, 200, 0, 0, 150, 0, 0, 200, 0, 150, 0, 270, 0, 0, 150, 0, 200, 0, 0, 150, 0, 0, 200, 0, 150, 0, 0],
+    50: [
+      2000, 0, 150, 0, 200, 0, 0, 150, 0, 0, 200, 0, 0, 150, 0, 0, 200, 0, 0, 150, 0, 0, 150, 0, 0,
+      200, 0, 150, 0, 250, 0, 0, 150, 0, 0, 200, 0, 0, 150, 0, 0, 150, 0, 0, 200, 0, 0, 150, 0, 0,
+    ],
+  },
+  schwer: { 10: single(10, 990), 20: single(20, 1980), 30: single(30, 2970), 50: single(50, 4950) },
 }

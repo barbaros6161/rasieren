@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useEffect, useRef, useState } from 'react'
 import { E4, formatAmount, formatMult } from '../../core/money/money.ts'
 import { Segmented } from '../../ui/controls.tsx'
@@ -13,10 +14,10 @@ const COLOR = { null: 'Grün', rot: 'Rot', schwarz: 'Schwarz' }
 const pays = (key: string): string => formatMult(ROULETTE_BETS.get(key)!.pays * E4)
 const MODES: { value: Mode; label: string; help: string }[] = [
   { value: 'zahl', label: 'Zahl', help: `Tippe auf eine Zahl. Sie zahlt ${pays('n1')}.` },
-  { value: 'split', label: 'Split', help: `Zwei Zahlen: Tippe auf die Kante dazwischen. ${pays('split:1-2')}` },
+  { value: 'split', label: 'Split', help: `Zwei Zahlen: Tippe auf ihre Kante. ${pays('split:1-2')}` },
   { value: 'reihe', label: 'Reihe', help: `Drei Zahlen: Tippe auf ihre Reihe. ${pays('reihe:1')}` },
   { value: 'ecke', label: 'Ecke', help: `Vier Zahlen: Tippe auf ihre Ecke. ${pays('ecke:1')}` },
-  { value: 'doppel', label: 'Doppel', help: `Sechs Zahlen: Tippe zwischen zwei Reihen. ${pays('doppel:1')}` },
+  { value: 'doppel', label: 'Doppel', help: `Sechs Zahlen: Tippe zwischen Reihen. ${pays('doppel:1')}` },
 ]
 
 /** So lange bleibt das Rad am Handy nach der Runde über dem Tableau stehen */
@@ -67,7 +68,7 @@ export default function View() {
       locked={locked}
       totalStake={table.total}
       onScale={table.scale}
-      main={{ label: game.status === 'busy' ? 'Läuft …' : 'Setzen', sub: table.blocked ?? `Einsatz ${formatAmount(table.total)} KLG`, kind: 'bet', disabled: game.status !== 'idle' || table.blocked !== null, onPress: () => void game.bet() }}
+      main={{ label: game.status === 'busy' ? 'Läuft …' : 'Setzen', sub: table.blocked ?? `Einsatz ${formatAmount(table.total)} ${BRAND.coinCode}`, kind: 'bet', disabled: game.status !== 'idle' || table.blocked !== null, onPress: () => void game.bet() }}
       secondary={<ChipBar table={table} />}
       auto={auto}
       autoBlocked={table.blocked}
@@ -86,7 +87,7 @@ export default function View() {
               <Segmented hideLabel label="Wettart" value={mode} onChange={(m) => { setMode(m); setTouched(null) }} options={MODES} />
               <p className="rl-hilfe num">
                 {shown
-                  ? o.bets[shown] ? `${ROULETTE_BETS.get(shown)!.label} (${pays(shown)}): ${formatAmount(o.bets[shown])} KLG` : `${ROULETTE_BETS.get(shown)!.label}, zahlt ${pays(shown)}`
+                  ? o.bets[shown] ? `${ROULETTE_BETS.get(shown)!.label} (${pays(shown)}): ${formatAmount(o.bets[shown])} ${BRAND.coinCode}` : `${ROULETTE_BETS.get(shown)!.label}, zahlt ${pays(shown)}`
                   : result && table.settled
                     ? <>{number} {COLOR[color!]}: <b className={result.tone}>{result.text}</b></>
                     : MODES.find((m) => m.value === mode)!.help}
@@ -109,7 +110,7 @@ export default function View() {
                   <div className="rl-ergebnis num" key={last.id}>
                     <b>{number}</b>
                     <span>{COLOR[color!]}</span>
-                    <small className={`${result.tone} ${last.payout >= 100_000_000 ? 'lang' : ''}`}>{last.payout > 0 ? `${last.outcome === 'win' ? '+' : ''}${formatAmount(last.payout)} KLG` : 'Verloren'}</small>
+                    <small className={`${result.tone} ${last.payout >= 100_000_000 ? 'lang' : ''}`}>{last.payout > 0 ? `${last.outcome === 'win' ? '+' : ''}${formatAmount(last.payout)} ${BRAND.coinCode}` : 'Verloren'}</small>
                   </div>
                 )}
               </Wheel>

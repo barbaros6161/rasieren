@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { showError, useApp } from '../../app/store.ts'
 import type { GameId } from '../../core/engine/types.ts'
 import { formatAmount, formatMult } from '../../core/money/money.ts'
 import { listRounds, outcomeOf } from '../../core/rounds/service.ts'
-import type { Round } from '../../core/storage/db.ts'
 import { GAME_BY_ID, GAMES } from '../../games/registry.tsx'
 import { Segmented } from '../../ui/controls.tsx'
+import { usePages } from '../../ui/usePages.ts'
 import { RoundSheet } from './RoundSheet.tsx'
 import { Stats } from './Stats.tsx'
 
@@ -17,16 +17,10 @@ function Rounds() {
   const balance = useApp((s) => s.profile!.balance)
   const [gameId, setGameId] = useState<GameId | null>(null)
   const [winsOnly, setWinsOnly] = useState(false)
-  const [rounds, setRounds] = useState<Round[] | null>(null)
-  const [more, setMore] = useState(false)
   const [open, setOpen] = useState<number | null>(null)
 
-  const load = useCallback(async (before?: number) => {
-    const page = await listRounds(profileId, { gameId, winsOnly }, PAGE, before)
-    setMore(page.length === PAGE)
-    setRounds((old) => (before && old ? [...old, ...page] : page))
-  }, [profileId, gameId, winsOnly])
-  useEffect(() => void load().catch(showError), [load, balance])
+  const load = useCallback((before?: number) => listRounds(profileId, { gameId, winsOnly }, PAGE, before), [profileId, gameId, winsOnly])
+  const { items: rounds, more, loadMore } = usePages(load, PAGE, balance, showError)
 
   return (
     <section className="verlauf">
@@ -57,7 +51,7 @@ function Rounds() {
           )
         })}
       </ul>
-      {more && <button type="button" className="knopf voll" onClick={() => void load(rounds!.at(-1)!.id).catch(showError)}>Ältere anzeigen</button>}
+      {more && <button type="button" className="knopf voll" onClick={loadMore}>Ältere anzeigen</button>}
       {open !== null && <RoundSheet roundId={open} onClose={() => setOpen(null)} />}
     </section>
   )

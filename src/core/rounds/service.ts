@@ -2,10 +2,10 @@ import { BRAND } from '../../config/brand.ts'
 import { LIMITS } from '../../config/limits.ts'
 import { RuleError, type GameEngine, type GameId } from '../engine/types.ts'
 import { FairStream, randomHex, sha256Hex } from '../fairness/stream.ts'
-import { effectiveMult } from '../money/money.ts'
+import { effectiveMult, formatAmount } from '../money/money.ts'
 import {
   DEFAULT_SETTINGS, db, localDate, profileRange, writeTx,
-  type LedgerEntry, type LedgerType, type Profile, type Round, type SeedPair, type Streak, type WriteTx,
+  type LedgerEntry, type LedgerType, type Profile, type Round, type Schema, type SeedPair, type Streak, type WriteTx,
 } from '../storage/db.ts'
 
 /** Fehler, die als Hinweis beim Spieler landen */
@@ -35,7 +35,7 @@ const need = <T>(value: T | undefined, what: string): T => {
  * Schreibaufträge einer Transaktion. Sie laufen gemeinsam statt nacheinander: Jede einzeln abgewartete
  * Anfrage kostet einen Umlauf zum Speicherprozess, bei Auto-Bet summiert sich das.
  */
-class Writes {
+export class Writes {
   private readonly jobs: Promise<unknown>[] = []
   add(job: Promise<unknown>): void {
     job.catch(() => undefined) // Bei Abbruch meldet die Transaktion den Fehler
@@ -103,6 +103,7 @@ async function finish<O, S, A>(tx: WriteTx, writes: Writes, engine: GameEngine<O
   round.payout = engine.payout(state)
   round.multiplier = engine.multiplier ? engine.multiplier(state) : effectiveMult(round.payout, round.stake)
   const credited = round.payout > 0 ? book(tx, writes, profile, 'payout', round.payout, time, round) : 0
+  if (credited < round.payout) round.credited = credited
   profile.doneRounds++
 
   const daily = tx.objectStore('dailyStats')
@@ -130,8 +131,8 @@ async function finish<O, S, A>(tx: WriteTx, writes: Writes, engine: GameEngine<O
 }
 
 function checkStake(stake: number): void {
-  if (!Number.isInteger(stake) || stake < LIMITS.minStake) throw new PlayError('stake', 'Der Mindesteinsatz ist 1,00 KLG.')
-  if (stake > LIMITS.maxStake) throw new PlayError('stake', 'Der Höchsteinsatz ist 100.000,00 KLG.')
+  if (!Number.isInteger(stake) || stake < LIMITS.minStake) throw new PlayError('stake', `Der Mindesteinsatz ist ${formatAmount(LIMITS.minStake)} ${BRAND.coinCode}.`)
+  if (stake > LIMITS.maxStake) throw new PlayError('stake', `Der Höchsteinsatz ist ${formatAmount(LIMITS.maxStake)} ${BRAND.coinCode}.`)
 }
 
 /** Setzt und startet eine Runde. Ist sie sofort entschieden, wird sie in derselben Transaktion abgerechnet. */
@@ -232,29 +233,35 @@ export async function openRounds(profileId: string): Promise<Round[]> {
   return (await db()).getAllFromIndex('rounds', 'byStatus', IDBKeyRange.bound([profileId, 'open', ''], [profileId, 'open', '\uffff']))
 }
 
-/** Löscht alte Runden blockweise. Offene Runden, Aufladungen und Zurücksetzungen bleiben. */
+/**
+ * Löscht die am längsten abgeschlossenen Runden blockweise. Offene Runden, Aufladungen und Zurücksetzungen bleiben.
+ * Die gerade beendete Runde ist da schon gebucht. Ein Fehler hier darf sie nicht als gescheitert melden,
+ * beim nächsten Abschluss läuft das Aufräumen erneut an.
+ */
 async function pruneIfNeeded(profile: Profile): Promise<void> {
   if (profile.doneRounds < LIMITS.keepRounds + LIMITS.pruneBlock) return
-  await writeTx(async (tx) => {
-    const fresh = need(await tx.objectStore('profiles').get(profile.id), 'Das Profil')
-    let left = Math.max(0, fresh.doneRounds - LIMITS.keepRounds)
-    let cursor = await tx.objectStore('rounds').index('byProfile').openCursor(profileRange(profile.id))
-    while (cursor && left > 0) {
-      if (cursor.value.status === 'done') {
-        const entries = await tx.objectStore('ledger').index('byRound').getAll(cursor.value.id!)
-        for (const entry of entries) {
-          fresh.prunedSum += entry.amount
-          await tx.objectStore('ledger').delete(entry.id!)
-        }
-        await cursor.delete()
-        fresh.doneRounds--
-        left--
-      }
-      cursor = await cursor.continue()
-    }
-    await tx.objectStore('profiles').put(fresh)
-  })
+  await prune(profile.id).catch((error: unknown) => console.warn('Aufräumen alter Runden verschoben', error))
 }
+/** Je Spiel ist höchstens eine Runde offen. Mehr können sich zwischen Nummer und Abschlusszeit nicht überholen. */
+const OVERTAKING = 64
+const prune = (profileId: string): Promise<void> =>
+  writeTx(async (tx) => {
+    const fresh = need(await tx.objectStore('profiles').get(profileId), 'Das Profil')
+    const left = Math.max(0, fresh.doneRounds - LIMITS.keepRounds)
+    const oldest = await tx.objectStore('rounds').index('byProfile').getAll(profileRange(profileId), left + OVERTAKING)
+    const finished = (r: Round): number => r.finishedAt ?? r.time
+    const gone = oldest.filter((r) => r.status === 'done').sort((x, y) => finished(x) - finished(y) || x.id! - y.id!).slice(0, left)
+    const writes = new Writes()
+    const entries = await Promise.all(gone.map((r) => tx.objectStore('ledger').index('byRound').getAll(r.id!)))
+    for (const entry of entries.flat()) {
+      fresh.prunedSum += entry.amount
+      writes.add(tx.objectStore('ledger').delete(entry.id!))
+    }
+    for (const r of gone) writes.add(tx.objectStore('rounds').delete(r.id!))
+    fresh.doneRounds -= gone.length
+    writes.add(tx.objectStore('profiles').put(fresh))
+    await writes.done()
+  })
 
 // ---------- Profile ----------
 
@@ -307,21 +314,13 @@ export async function updateProfile(profileId: string, change: Partial<Pick<Prof
 
 /** Entfernt ein Profil mit allen zugehörigen Daten innerhalb einer Transaktion */
 export async function removeProfileData(tx: WriteTx, profileId: string): Promise<void> {
-  await tx.objectStore('profiles').delete(profileId)
-  for (const name of ['ledger', 'rounds', 'seeds'] as const) {
-    let cursor = await tx.objectStore(name).index('byProfile').openCursor(profileRange(profileId))
-    while (cursor) {
-      await cursor.delete()
-      cursor = await cursor.continue()
-    }
-  }
-  for (const name of ['dailyStats', 'streaks'] as const) {
-    let cursor = await tx.objectStore(name).index('byProfile').openCursor(profileId)
-    while (cursor) {
-      await cursor.delete()
-      cursor = await cursor.continue()
-    }
-  }
+  const writes = new Writes()
+  writes.add(tx.objectStore('profiles').delete(profileId))
+  for (const name of ['ledger', 'rounds', 'seeds'] as const)
+    for (const key of await tx.objectStore(name).index('byProfile').getAllKeys(profileRange(profileId))) writes.add(tx.objectStore(name).delete(key))
+  for (const key of await tx.objectStore('dailyStats').index('byProfile').getAllKeys(profileId)) writes.add(tx.objectStore('dailyStats').delete(key))
+  for (const key of await tx.objectStore('streaks').index('byProfile').getAllKeys(profileId)) writes.add(tx.objectStore('streaks').delete(key))
+  await writes.done()
 }
 
 export const deleteProfile = (profileId: string): Promise<void> => writeTx((tx) => removeProfileData(tx, profileId))
@@ -330,7 +329,7 @@ export const deleteProfile = (profileId: string): Promise<void> => writeTx((tx) 
 
 /** Schreibt Spielgeld gut. Nur das Höchstguthaben begrenzt den Betrag. */
 export async function topUp(profileId: string, amount: number, now = Date.now()): Promise<{ profile: Profile; credited: number }> {
-  if (!Number.isSafeInteger(amount) || amount < LIMITS.minTopUp) throw new PlayError('rule', 'Der kleinste Betrag ist 1,00 KLG.')
+  if (!Number.isSafeInteger(amount) || amount < LIMITS.minTopUp) throw new PlayError('rule', `Der kleinste Betrag ist ${formatAmount(LIMITS.minTopUp)} ${BRAND.coinCode}.`)
   return writeTx(async (tx) => {
     const profile = need(await tx.objectStore('profiles').get(profileId), 'Das Profil')
     const writes = new Writes()
@@ -352,27 +351,56 @@ export async function resetBalance(profileId: string, now = Date.now()): Promise
   })
 }
 
-/** Buchungen, neueste zuerst */
-export async function listLedger(profileId: string, filter: LedgerType | null, limit: number, before?: number): Promise<LedgerEntry[]> {
+/**
+ * Geht die Einträge eines Profils von hinten in wachsenden Blöcken durch. Seltene Arten liegen oft weit zurück,
+ * Eintrag für Eintrag wäre das bei vollem Speicher sekundenlang zu spüren.
+ */
+async function scanBack<N extends 'ledger' | 'rounds'>(
+  name: N,
+  profileId: string,
+  before: number | undefined,
+  limit: number,
+  keep: (entry: Schema[N]['value']) => boolean,
+  stop: (entry: Schema[N]['value']) => boolean = () => false,
+): Promise<Schema[N]['value'][]> {
+  const database = await db()
   const range = IDBKeyRange.bound([profileId, 0], [profileId, before ?? Number.MAX_SAFE_INTEGER], false, before !== undefined)
-  const out: LedgerEntry[] = []
-  let cursor = await (await db()).transaction('ledger').store.index('byProfile').openCursor(range, 'prev')
-  while (cursor && out.length < limit) {
-    if (!filter || cursor.value.type === filter) out.push(cursor.value)
-    cursor = await cursor.continue()
+  const edge = async (direction: 'next' | 'prev'): Promise<number | undefined> =>
+    (await database.transaction(name).objectStore(name).index('byProfile').openKeyCursor(range, direction))?.primaryKey
+  const [low, last] = await Promise.all([edge('next'), edge('prev')])
+  const out: Schema[N]['value'][] = []
+  if (low === undefined || last === undefined) return out
+  let size = Math.max(limit === Infinity ? 0 : limit, 100)
+  for (let high = last; high >= low; ) {
+    const from = Math.max(low, high - size + 1)
+    const block = (await database.getAllFromIndex(name, 'byProfile', IDBKeyRange.bound([profileId, from], [profileId, high]))) as Schema[N]['value'][]
+    for (const entry of block.reverse()) {
+      if (stop(entry)) return out
+      if (keep(entry)) out.push(entry)
+      if (out.length >= limit) return out
+    }
+    high = from - 1
+    size = Math.min(size * 4, 4000)
   }
   return out
 }
 
+/** Buchungen, neueste zuerst */
+export const listLedger = (profileId: string, filter: LedgerType | null, limit: number, before?: number): Promise<LedgerEntry[]> =>
+  scanBack('ledger', profileId, before, limit, (e) => !filter || e.type === filter)
+
 /** Abgeschlossene Runden, neueste zuerst */
-export async function listRounds(profileId: string, filter: { gameId?: GameId | null; winsOnly?: boolean }, limit: number, before?: number): Promise<Round[]> {
-  const range = IDBKeyRange.bound([profileId, 0], [profileId, before ?? Number.MAX_SAFE_INTEGER], false, before !== undefined)
+export const listRounds = (profileId: string, filter: { gameId?: GameId | null; winsOnly?: boolean }, limit: number, before?: number): Promise<Round[]> =>
+  scanBack('rounds', profileId, before, limit, (r) => r.status === 'done' && (!filter.gameId || r.gameId === filter.gameId) && (!filter.winsOnly || outcomeOf(r.stake, r.payout) === 'win'))
+
+/** Letzte abgeschlossene Runden eines Spiels, neueste zuerst */
+export async function latestRounds(profileId: string, gameId: GameId, limit: number): Promise<Round[]> {
   const out: Round[] = []
-  let cursor = await (await db()).transaction('rounds').store.index('byProfile').openCursor(range, 'prev')
+  // Gleiche Indexwerte sind nach Kennung sortiert
+  let cursor = await (await db()).transaction('rounds').store.index('byStatus').openCursor(IDBKeyRange.only([profileId, 'done', gameId]), 'prev')
   while (cursor && out.length < limit) {
-    const r = cursor.value
-    if (r.status === 'done' && (!filter.gameId || r.gameId === filter.gameId) && (!filter.winsOnly || outcomeOf(r.stake, r.payout) === 'win')) out.push(r)
-    cursor = await cursor.continue()
+    out.push(cursor.value)
+    cursor = out.length < limit ? await cursor.continue() : null
   }
   return out
 }
@@ -392,10 +420,12 @@ export async function listSeeds(profileId: string): Promise<SeedPair[]> {
   return (await (await db()).getAllFromIndex('seeds', 'byProfile', profileRange(profileId))).reverse()
 }
 
+export const isClientSeed = (seed: string): boolean => seed.length >= 1 && seed.length <= 64 && !seed.includes(':')
+
 /** Deckt das alte Seed-Paar auf und legt ein neues an. Nur ohne offene Runden. */
 export async function rotateSeed(profileId: string, clientSeed?: string, now = Date.now()): Promise<{ old: SeedPair; next: SeedPair }> {
   const wanted = clientSeed?.trim()
-  if (wanted !== undefined && (wanted.length < 1 || wanted.length > 64 || wanted.includes(':')))
+  if (wanted !== undefined && !isClientSeed(wanted))
     throw new PlayError('rule', 'Der Client-Seed braucht 1 bis 64 Zeichen ohne Doppelpunkt.')
   return writeTx(async (tx) => {
     const open = await tx.objectStore('rounds').index('byStatus').getKey(IDBKeyRange.bound([profileId, 'open', ''], [profileId, 'open', '\uffff']))
@@ -421,14 +451,7 @@ export async function loadStats(profileId: string): Promise<{ days: import('../s
 }
 
 export async function roundsSince(profileId: string, since: number): Promise<Round[]> {
-  const out: Round[] = []
-  let cursor = await (await db()).transaction('rounds').store.index('byProfile').openCursor(profileRange(profileId), 'prev')
-  while (cursor) {
-    const r = cursor.value
-    // Runden werden nach Kennung sortiert; offene können viel älter sein als ihr Abschluss
-    if (r.time < since - 86_400_000) break
-    if (r.status === 'done' && (r.finishedAt ?? r.time) >= since) out.push(r)
-    cursor = await cursor.continue()
-  }
+  // Runden sind nach Kennung sortiert; offene können viel älter sein als ihr Abschluss
+  const out = await scanBack('rounds', profileId, undefined, Infinity, (r) => r.status === 'done' && (r.finishedAt ?? r.time) >= since, (r) => r.time < since - 86_400_000)
   return out.sort((a, b) => (a.finishedAt ?? a.time) - (b.finishedAt ?? b.time))
 }

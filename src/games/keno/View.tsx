@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useState } from 'react'
 import { play } from '../../core/audio/audio.ts'
 import { formatAmount, formatCompact, formatMult, payoutFor } from '../../core/money/money.ts'
@@ -38,9 +39,9 @@ function PayBar({ risk, picks, hits, tone }: { risk: KenoRisk; picks: number; hi
 }
 
 function ResultText({ result }: { result: PlayResult }) {
-  if (result.payout === 0) return <b className="keno-ergebnis verlust">Verloren, −{formatCompact(result.stake)} KLG</b>
-  if (result.outcome === 'win') return <b className="keno-ergebnis gewinn">Gewonnen, +{formatCompact(result.payout)} KLG</b>
-  return <b className="keno-ergebnis">Zurück: {formatCompact(result.payout)} KLG</b>
+  if (result.payout === 0) return <b className="keno-ergebnis verlust">Verloren, −{formatCompact(result.stake)} {BRAND.coinCode}</b>
+  if (result.outcome === 'win') return <b className="keno-ergebnis gewinn">Gewonnen, +{formatCompact(result.payout)} {BRAND.coinCode}</b>
+  return <b className="keno-ergebnis">Zurück: {formatCompact(result.payout)} {BRAND.coinCode}</b>
 }
 
 export default function View() {
@@ -88,7 +89,7 @@ export default function View() {
       stake={{ value: game.stake, onChange: game.setStake }}
       main={{
         label: 'Setzen',
-        sub: picks.length > 0 ? `Zahlt bis zu ${formatAmount(best)} KLG` : hint,
+        sub: picks.length > 0 ? `Zahlt bis zu ${formatAmount(best)} ${BRAND.coinCode}` : hint,
         kind: 'bet',
         disabled: game.status !== 'idle' || picks.length === 0,
         onPress: () => void game.bet(),

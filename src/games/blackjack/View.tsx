@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useState, type CSSProperties } from 'react'
 import { announce, openTopUp, useBalance, useSettings } from '../../app/store.ts'
 import { LIMITS } from '../../config/limits.ts'
@@ -81,10 +82,10 @@ const shortMult = (mult: number): string => formatMult(Math.floor(mult / 100) * 
 
 /** Ergebnis der ganzen Runde in der Tischmitte */
 function summary({ stake, payout, mult, outcome }: PlayResult): { title: string; sub: string; tone: string } {
-  if (outcome === 'win') return { title: `Gewinn ${formatAmount(payout - stake)} KLG`, sub: `Auszahlung ${formatAmount(payout)} KLG bei ${shortMult(mult)}`, tone: 'gewinn' }
-  if (outcome === 'even') return { title: 'Einsatz zurück', sub: `Auszahlung ${formatAmount(payout)} KLG`, tone: '' }
-  if (payout > 0) return { title: 'Teil des Einsatzes zurück', sub: `Auszahlung ${formatAmount(payout)} von ${formatAmount(stake)} KLG`, tone: '' }
-  return { title: 'Verloren', sub: `Einsatz ${formatAmount(stake)} KLG`, tone: 'verlust' }
+  if (outcome === 'win') return { title: `Gewinn ${formatAmount(payout - stake)} ${BRAND.coinCode}`, sub: `Auszahlung ${formatAmount(payout)} ${BRAND.coinCode} bei ${shortMult(mult)}`, tone: 'gewinn' }
+  if (outcome === 'even') return { title: 'Einsatz zurück', sub: `Auszahlung ${formatAmount(payout)} ${BRAND.coinCode}`, tone: '' }
+  if (payout > 0) return { title: 'Teil des Einsatzes zurück', sub: `Auszahlung ${formatAmount(payout)} von ${formatAmount(stake)} ${BRAND.coinCode}`, tone: '' }
+  return { title: 'Verloren', sub: `Einsatz ${formatAmount(stake)} ${BRAND.coinCode}`, tone: 'verlust' }
 }
 
 export default function View() {
@@ -134,9 +135,7 @@ export default function View() {
     setCleared(true)
   }
   const setStake = (value: number): void => {
-    // „Max“ meldet das ganze Guthaben. Gemeint ist, was nach den anderen Plätzen übrig bleibt.
-    const wanted = value === clamp(balance, LIMITS.minStake, LIMITS.maxStake) ? balance - others : value
-    changeSeats(seats.with(big, clamp(wanted, LIMITS.minStake, LIMITS.maxStake - others)))
+    changeSeats(seats.with(big, clamp(value, LIMITS.minStake, LIMITS.maxStake - others)))
   }
   const room = LIMITS.maxStake - game.stake
   const canAdd = idle && seats.length < MAX_SEATS && room >= LIMITS.minStake
@@ -211,12 +210,12 @@ export default function View() {
       type="button"
       className="knopf"
       disabled={!allowed || !affordable}
-      aria-label={allowed ? `${label}, kostet ${formatAmount(cost)} KLG${affordable ? '' : ', dein Guthaben reicht nicht'}` : label}
+      aria-label={allowed ? `${label}, kostet ${formatAmount(cost)} ${BRAND.coinCode}${affordable ? '' : ', dein Guthaben reicht nicht'}` : label}
       aria-keyshortcuts={hotkeys ? String(key) : undefined}
       onClick={() => act(action)}
     >
       <span>{label}</span>
-      {allowed && <small className="num">{affordable ? `${formatCompact(cost)} KLG` : 'Guthaben fehlt'}</small>}
+      {allowed && <small className="num">{affordable ? `${formatCompact(cost)} ${BRAND.coinCode}` : 'Guthaben fehlt'}</small>}
     </button>
   )
 
@@ -226,12 +225,12 @@ export default function View() {
     main = game.stake > balance && idle
       // Der Rahmen kennt nur den Einsatz des gewählten Platzes, die Sperre braucht die Summe aller Plätze
       ? { label: 'Coins hinzufügen', sub: 'Dein Guthaben reicht nicht', kind: 'quiet', onPress: () => openTopUp(true) }
-      : { label: 'Setzen', sub: seats.length > 1 ? `${formatAmount(game.stake)} KLG auf ${seats.length} Plätze` : undefined, kind: 'bet', disabled: !idle, onPress: () => void game.bet() }
+      : { label: 'Setzen', sub: seats.length > 1 ? `${formatAmount(game.stake)} ${BRAND.coinCode} auf ${seats.length} Plätze` : undefined, kind: 'bet', disabled: !idle, onPress: () => void game.bet() }
   } else if (can?.insurance) {
     main = { label: 'Ohne Versicherung', sub: count > 1 ? `Platz ${view!.seat + 1}` : undefined, kind: 'quiet', onPress: () => act({ type: 'insurance', take: false }) }
     secondary = (
       <button type="button" className="knopf bj-versichern" disabled={!affordable} onClick={() => act({ type: 'insurance', take: true })}>
-        <span className="num">Versichern ({formatAmount(cost)} KLG)</span>
+        <span className="num">Versichern ({formatAmount(cost)} {BRAND.coinCode})</span>
         {!affordable && <small>Guthaben fehlt</small>}
       </button>
     )
@@ -253,7 +252,7 @@ export default function View() {
     <GameFrame
       id="blackjack"
       locked={!idle}
-      stake={{ value: seats[big]!, onChange: setStake }}
+      stake={{ value: seats[big]!, onChange: setStake, reserved: others }}
       main={main}
       secondary={secondary}
       recent={game.recent}
@@ -264,7 +263,7 @@ export default function View() {
         <>
           <div className="bj-wahl" role="group" aria-label="Platz, für den der Einsatz gilt">
             {seats.map((stake, i) => (
-              <button key={i} type="button" className="bj-wahlplatz" aria-pressed={i === big} aria-label={`Platz ${i + 1}, Einsatz ${formatAmount(stake)} KLG`} disabled={!idle} onClick={() => setPicked(i)}>
+              <button key={i} type="button" className="bj-wahlplatz" aria-pressed={i === big} aria-label={`Platz ${i + 1}, Einsatz ${formatAmount(stake)} ${BRAND.coinCode}`} disabled={!idle} onClick={() => setPicked(i)}>
                 <b>Platz {i + 1}</b>
                 <small className="num">{formatCompact(stake)}</small>
               </button>
@@ -295,7 +294,7 @@ export default function View() {
             </div>
 
             <div className={`bj-platz ${bigHands.length > 1 ? 'geteilt' : ''}`} key={big} role="group" aria-label={`Platz ${big + 1}`}>
-              <p className="num"><b>Platz {big + 1}</b> · {formatAmount(stakeOf(big))} KLG{insured && <span className={insured.endsWith('gewonnen') ? 'gewinn' : ''}> · {insured}</span>}</p>
+              <p className="num"><b>Platz {big + 1}</b> · {formatAmount(stakeOf(big))} {BRAND.coinCode}{insured && <span className={insured.endsWith('gewonnen') ? 'gewinn' : ''}> · {insured}</span>}</p>
               {bigHands.map((hand, h) => (
                 <div key={h} className={`bj-hand ${hand.active ? 'aktiv' : ''} ${turn && h !== turn.hand ? 'wartet' : ''}`}>
                   <Fan cards={hand.cards} from={hand.from} />
@@ -320,7 +319,7 @@ export default function View() {
                       type="button"
                       className={`bj-klein ${shown.length > 1 ? 'geteilt' : ''}`}
                       aria-pressed={i === big}
-                      aria-label={`Platz ${i + 1}: ${state || `Einsatz ${formatAmount(stakeOf(i))} KLG`}`}
+                      aria-label={`Platz ${i + 1}: ${state || `Einsatz ${formatAmount(stakeOf(i))} ${BRAND.coinCode}`}`}
                       disabled={!idle}
                       onClick={(e) => { e.stopPropagation(); setPicked(i) }}
                     >

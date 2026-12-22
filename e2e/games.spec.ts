@@ -130,3 +130,17 @@ test('Tippflächen im Spiel sind mindestens 44 Pixel hoch', async ({ page }, inf
   }
   expect(small).toEqual([])
 })
+
+test('Blackjack: Karten sind in jeder Fenstergröße zu sehen', async ({ page }) => {
+  await start(page)
+  await go(page, '/spiel/blackjack')
+  for (const [width, height] of [[360, 640], [390, 760], [900, 700], [844, 390], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height })
+    if (await main(page).textContent().then((t) => t?.startsWith('Setzen') ?? false)) await main(page).click()
+    const card = page.locator('.bj svg, .bj [class*=karte]').first()
+    await expect(card).toBeVisible()
+    const box = (await card.boundingBox())!
+    expect(box.width, `${width}×${height}`).toBeGreaterThan(24)
+    expect(box.height, `${width}×${height}`).toBeGreaterThan(30)
+  }
+})

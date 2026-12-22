@@ -19,6 +19,12 @@ describe('Verlaufskurve', () => {
     expect(all.at(-1)!.net).toBe(50)
   })
 
+  it('zählt am Höchstguthaben nur, was gutgeschrieben wurde', () => {
+    const capped = { ...round(10, 100, 500), credited: 150 }
+    const points = buildCurve('heute', [day('2026-12-22', 200, 200)], [capped, round(12, 100, 50)], now)
+    expect(points.map((p) => p.net)).toEqual([0, 50, 0, 0])
+  })
+
   it('überspringt bei der Zeitumstellung keinen Tag', () => {
     const spring = new Date(2026, 3, 2, 12).getTime()
     const points = buildCurve('30', [day('2026-03-29', 100, 0), day('2026-04-02', 0, 70)], [], spring)

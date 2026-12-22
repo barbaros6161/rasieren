@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import type { Card } from '../../core/engine/cards.ts'
 import { formatAmount } from '../../core/money/money.ts'
 import { blackjackEngine, type BlackjackState, type HandResult } from './engine.ts'
@@ -29,7 +30,7 @@ const paid = (stake: number, result: HandResult, insurance: number | null = null
     dealer: insurance === null ? [] : [ace, { rank: 13, suit: 1 }],
     phase: 'done', seat: 0, hand: 0, shoe: { order: [], pos: 0 },
   }
-  return `${formatAmount(blackjackEngine.payout(state))} KLG`
+  return `${formatAmount(blackjackEngine.payout(state))} ${BRAND.coinCode}`
 }
 
 const SIGN: Record<Move, string> = { K: 'K', H: 'H', V: 'V', W: 'V*', T: 'T' }
@@ -64,20 +65,20 @@ export const Rules = () => (
     </ul>
 
     <table className="tabelle">
-      <thead><tr><th>Bei 10,00 KLG Einsatz</th><th>Auszahlung</th></tr></thead>
+      <thead><tr><th>Bei 10,00 {BRAND.coinCode} Einsatz</th><th>Auszahlung</th></tr></thead>
       <tbody>
         <tr><td>Blackjack (3:2)</td><td>{paid(1000, 'blackjack')}</td></tr>
         <tr><td>Gewonnen (1:1)</td><td>{paid(1000, 'win')}</td></tr>
         <tr><td>Unentschieden</td><td>{paid(1000, 'push')}</td></tr>
         <tr><td>Verloren oder überkauft</td><td>{paid(1000, 'loss')}</td></tr>
-        <tr><td>Versicherung zu 5,00 KLG (2:1)</td><td>{paid(1000, 'loss', 500)}</td></tr>
+        <tr><td>Versicherung zu 5,00 {BRAND.coinCode} (2:1)</td><td>{paid(1000, 'loss', 500)}</td></tr>
       </tbody>
     </table>
 
     <h3>Lohnt sich die Versicherung?</h3>
     <p>
       Nein. Sie gewinnt nur, wenn unter dem Ass eine Zehnerkarte liegt. Das trifft auf {TENS} der übrigen {REST} Karten zu, also auf {formatAmount((TENS / REST) * 10_000)} %.
-      Damit sich 2:1 trägt, müssten es {formatAmount(10_000 / 3)} % sein. Von 10,00 KLG Versicherung kommen im Schnitt nur {formatAmount(Math.floor((3 * TENS * 1000) / REST))} KLG zurück. Das gilt auch, wenn du selbst Blackjack hast.
+      Damit sich 2:1 trägt, müssten es {formatAmount(10_000 / 3)} % sein. Von 10,00 {BRAND.coinCode} Versicherung kommen im Schnitt nur {formatAmount(Math.floor((3 * TENS * 1000) / REST))} {BRAND.coinCode} zurück. Das gilt auch, wenn du selbst Blackjack hast.
     </p>
 
     <h3>Basisstrategie</h3>

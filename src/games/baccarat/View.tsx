@@ -1,3 +1,4 @@
+import { BRAND } from '../../config/brand.ts'
 import { useState } from 'react'
 import { play } from '../../core/audio/audio.ts'
 import type { Card } from '../../core/engine/cards.ts'
@@ -69,7 +70,7 @@ export default function View() {
       locked={locked}
       totalStake={table.total}
       onScale={table.scale}
-      main={{ label: game.status === 'busy' ? 'Läuft …' : 'Setzen', sub: table.blocked ?? `Einsatz ${formatAmount(table.total)} KLG`, kind: 'bet', disabled: game.status !== 'idle' || table.blocked !== null, onPress: () => void game.bet() }}
+      main={{ label: game.status === 'busy' ? 'Läuft …' : 'Setzen', sub: table.blocked ?? `Einsatz ${formatAmount(table.total)} ${BRAND.coinCode}`, kind: 'bet', disabled: game.status !== 'idle' || table.blocked !== null, onPress: () => void game.bet() }}
       secondary={<ChipBar table={table} />}
       auto={auto}
       autoBlocked={table.blocked}
@@ -104,7 +105,7 @@ export default function View() {
                     type="button"
                     className={`bc-wette ${bet} ${winner === bet ? 'treffer' : ''}`}
                     aria-disabled={locked}
-                    aria-label={`${BACCARAT_LABEL[bet]}, zahlt ${formatMult(BACCARAT_PAYS[bet])}${stake ? `, ${formatAmount(stake)} KLG gesetzt` : ''}`}
+                    aria-label={`${BACCARAT_LABEL[bet]}, zahlt ${formatMult(BACCARAT_PAYS[bet])}${stake ? `, ${formatAmount(stake)} ${BRAND.coinCode} gesetzt` : ''}`}
                     title={`Taste ${CHIPS.length + 1 + i}`}
                     onClick={(e) => {
                       if (locked) return

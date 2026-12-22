@@ -49,8 +49,9 @@ function ProfileForm({ initial, submit, onSubmit }: { initial?: Profile; submit:
 
 function EditSheet({ profile, onClose }: { profile: Profile; onClose: () => void }) {
   const [confirm, setConfirm] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
   return (
-    <Sheet title={profile.name} onClose={onClose}>
+    <Sheet title={profile.name} onClose={() => !deleting && onClose()}>
       <ProfileForm
         initial={profile}
         submit="Speichern"
@@ -69,8 +70,9 @@ function EditSheet({ profile, onClose }: { profile: Profile; onClose: () => void
           <button
             type="button"
             className="knopf gefahr"
-            disabled={confirm.trim() !== profile.name}
+            disabled={deleting || confirm.trim() !== profile.name}
             onClick={async () => {
+              setDeleting(true)
               try {
                 await deleteProfile(profile.id)
                 forgetPrefs(profile.id)
@@ -79,11 +81,12 @@ function EditSheet({ profile, onClose }: { profile: Profile; onClose: () => void
                 toast(`${profile.name} wurde gelöscht.`)
                 onClose()
               } catch (e) {
+                setDeleting(false)
                 showError(e)
               }
             }}
           >
-            Endgültig löschen
+            {deleting ? 'Wird gelöscht …' : 'Endgültig löschen'}
           </button>
         </div>
       )}

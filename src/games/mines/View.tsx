@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { play } from '../../core/audio/audio.ts'
-import { formatMult } from '../../core/money/money.ts'
+import { formatAmount, formatMult } from '../../core/money/money.ts'
 import { Slider } from '../../ui/controls.tsx'
-import { GameFrame, ResultBadge } from '../shared/GameFrame.tsx'
-import { LadderHud, ladderMain } from '../shared/ladder.tsx'
+import { BRAND } from '../../config/brand.ts'
+import { GameFrame } from '../shared/GameFrame.tsx'
+import { LadderHud, ladderMain, Summary } from '../shared/ladder.tsx'
 import { useGame } from '../shared/useGame.ts'
 import { FIELDS, minesEngine, minesMult, type MinesAction, type MinesOptions, type MinesState, type MinesView } from './engine.ts'
 import './mines.css'
@@ -33,7 +34,8 @@ export default function View() {
         if (view.status === 'lost') play('crash')
         else play('reveal')
       } else if (action) play('cash')
-      if (game.auto.running) await clock.wait(170, 0)
+      // In einer Serie teilen sich alle Kacheln die Zeit einer Runde
+      if (game.auto.running) await clock.wait(Math.min(170, 900 / Math.max(1, preset.length)), 0)
       if (view.status === 'lost') await clock.wait(420, 60)
     },
     autoAction: (view) => {
@@ -81,7 +83,11 @@ export default function View() {
       controls={<Slider label="Minen" min={1} max={24} value={o.mines} hint={o.mines} disabled={locked} onChange={setMines} />}
       stage={
         <div className="mines">
-          <LadderHud mult={running ? view.mult : 0} nextMult={running ? view.nextMult : minesMult(o.mines, 1)} note={running ? `${view.opened.length} von ${FIELDS - view.mines}` : undefined} />
+          {!picking && view?.positions && game.last ? (
+            game.last.payout > 0
+              ? <Summary tone="gewinn" left={['Gewonnen', formatMult(game.last.mult)]} right={['Auszahlung', `+${formatAmount(game.last.payout)} ${BRAND.coinCode}`]} />
+              : <Summary tone="verlust" left={['Verloren', 'Klinge erwischt']} right={['Auszahlung', `${formatAmount(0)} ${BRAND.coinCode}`]} />
+          ) : <LadderHud mult={running ? view.mult : 0} nextMult={running ? view.nextMult : minesMult(o.mines, 1)} note={running ? `${view.opened.length} von ${FIELDS - view.mines}` : undefined} />}
           <div className="mines-feld">
             {Array.from({ length: FIELDS }, (_, i) => {
               const opened = !picking && view?.opened.includes(i)
@@ -103,7 +109,6 @@ export default function View() {
               )
             })}
           </div>
-          <ResultBadge result={game.last} />
         </div>
       }
     />
