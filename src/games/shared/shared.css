@@ -29,7 +29,7 @@
 @keyframes walze-haelt { from { transform: translateY(-14%); } }
 .walze.dreht .walze-inhalt { visibility: hidden; }
 .walzen.wertung .zelle:not(.treffer) { opacity: 0.32; }
-.zelle.treffer svg { animation: treffer 620ms var(--aus) infinite alternate; }
+.zelle.treffer svg { animation: treffer 620ms var(--aus) 6 alternate; }
 @keyframes treffer { to { transform: scale(1.09); } }
 .zelle.weg svg { animation: weg 220ms ease-in forwards; }
 @keyframes weg { to { transform: scale(0.4); opacity: 0; } }
@@ -48,3 +48,4 @@
 .gewinnplan li { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--linie); }
 .gewinnplan svg { width: 38px; height: 38px; }
 .linienplan { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+@media (prefers-reduced-motion: reduce) { .walze-band { opacity: 0.25; } }

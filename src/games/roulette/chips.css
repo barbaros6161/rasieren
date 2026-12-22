@@ -1,0 +1,63 @@
+/* Chips für Roulette und Baccarat */
+
+/* Das Tableau ist höher als der Bildschirm. Damit Chips und Hauptknopf trotzdem immer unten kleben,
+   muss ihr Rahmen die ganze Spalte sein, nicht nur die Steuerung unter der Spielfläche. */
+@media (max-width: 1023px) {
+  .spiel-roulette, .spiel-baccarat { display: flex; flex-direction: column; }
+  :is(.spiel-roulette, .spiel-baccarat) .steuerung { display: contents; }
+}
+/* Querformat am Handy: Chips neben dem Hauptknopf, damit vom Tisch genug zu sehen ist */
+@media (max-width: 1023px) and (max-height: 500px) {
+  :is(.spiel-roulette, .spiel-baccarat) .haupt { grid-auto-flow: column; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+}
+
+.chip-0 { --chip-farbe: #aebcc9; --chip-rand: #6d7c8a; --chip-text: #0b0e12; }
+.chip-1 { --chip-farbe: #1f637f; --chip-rand: #a5e2f9; --chip-text: #fff; }
+.chip-2 { --chip-farbe: #e0a63c; --chip-rand: #7a5312; --chip-text: #0b0e12; }
+.chip-3 { --chip-farbe: #196b57; --chip-rand: #9be6cf; --chip-text: #fff; }
+.chip-4 { --chip-farbe: #eef4f9; --chip-rand: #2f7f9f; --chip-text: #0b0e12; }
+.chip-5 { --chip-farbe: #171c22; --chip-rand: #f5c76b; --chip-text: #f5c76b; }
+
+.chip-leiste { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.chip-wahl { flex: 0 1 360px; display: grid; grid-template-columns: repeat(6, minmax(44px, 50px)); justify-content: space-between; }
+.chip-knopf { height: 48px; padding: 2px; display: grid; place-items: center; transition: transform var(--kurz) var(--aus), opacity var(--kurz); }
+.chip-knopf svg { width: 100%; max-width: 46px; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.5)); }
+.chip-knopf text { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; }
+.chip-knopf[aria-checked='false'] { opacity: 0.62; transform: scale(0.925); }
+.chip-knopf[aria-checked='true'] svg { border-radius: 50%; box-shadow: 0 0 0 2px var(--grund), 0 0 0 4px var(--akzent); }
+.chip-knopf:active:not(:disabled) { transform: scale(0.94); }
+.chip-knopf:disabled { opacity: 0.4; }
+@media (hover: hover) { .chip-knopf[aria-checked='false']:hover:not(:disabled) { opacity: 1; } }
+.chip-zurueck { color: var(--text); background: var(--karte); box-shadow: var(--kante); }
+.chip-zurueck span { display: none; }
+.chip-zurueck:disabled { opacity: 0.4; }
+@media (min-width: 1024px) {
+  .chip-leiste { flex-wrap: wrap; }
+  .chip-wahl { flex-basis: 100%; }
+  .chip-zurueck { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .chip-zurueck span { display: inline; font-weight: 600; }
+}
+
+.chip-gelegt {
+  display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px; white-space: nowrap; pointer-events: none;
+  background: var(--chip-farbe); color: var(--chip-text); font: 700 13px/1 'Barlow Condensed', sans-serif;
+  box-shadow: inset 0 0 0 2px var(--chip-rand), 0 0 0 1px rgb(0 0 0 / 0.55), 0 2px 5px rgb(0 0 0 / 0.6);
+  transition: opacity var(--kurz); animation: chip-an var(--kurz) var(--aus);
+}
+@keyframes chip-an { from { transform: scale(1.35); opacity: 0.4; } }
+.chip-gelegt.loss { opacity: 0.34; }
+/* --treffer ist nur bei einem echten Gewinn grün, sonst neutral */
+.chip-gelegt.win { box-shadow: inset 0 0 0 2px var(--chip-rand), 0 0 0 2px #0b0e12, 0 0 0 4px var(--treffer, var(--text)); }
+
+.chip-aktionen { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+.chip-aktionen button {
+  display: grid; place-content: center; justify-items: center; gap: 1px; min-width: 0; min-height: 44px; border-radius: 4px; color: var(--text);
+  background: rgb(255 255 255 / 0.05); box-shadow: inset 0 0 0 1px rgb(200 222 240 / 0.1); transition: transform var(--kurz) var(--aus), background-color var(--kurz);
+}
+.chip-aktionen svg { width: 20px; height: 20px; }
+.chip-aktionen span { font: 600 11.5px/1 'Barlow Condensed', sans-serif; letter-spacing: 0.01em; }
+.chip-aktionen b { font-size: 16px; }
+.chip-aktionen [aria-disabled='true'] { cursor: default; color: var(--text-leise); }
+.chip-aktionen [aria-disabled='true'] > * { opacity: 0.5; }
+.chip-aktionen [aria-disabled='false']:active { transform: scale(0.95); }
+@media (hover: hover) { .chip-aktionen [aria-disabled='false']:hover { background: rgb(255 255 255 / 0.1); } }

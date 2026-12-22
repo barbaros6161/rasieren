@@ -1,0 +1,36 @@
+/* So hoch, dass am Handy alle Knöpfe darunter ohne Scrollen sichtbar sind */
+.ueb { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: clamp(310px, 100svh - var(--oben) - var(--unten) - 352px, 520px); }
+.ueb .leiter-hud { position: relative; z-index: 2; }
+/* Die Zeichnung füllt die Fläche und behält ihr Seitenverhältnis */
+.ueb-szene { container-type: size; position: relative; }
+.ueb-bild { --e: min(100cqw / 330, 100cqh / 322); position: absolute; left: 50%; bottom: 0; width: calc(var(--e) * 330); height: calc(var(--e) * 322); margin-left: calc(var(--e) * -165); }
+.ueb-bild > svg { width: 100%; height: 100%; overflow: visible; }
+.ueb-bild .ergebnis-marke { left: 34%; top: 56%; }
+.ueb-text { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 13.5px; font-weight: 550; color: var(--text); }
+.ueb-strahl { opacity: 0; transition: opacity 120ms; }
+
+.ueb-marke path { stroke: #6d7c8a; stroke-width: 2; }
+.ueb-marke text { fill: var(--text-leise); font: 600 12px 'Inter', sans-serif; font-variant-numeric: tabular-nums; }
+.ueb-marke.voll path { stroke: var(--akzent); stroke-width: 3.5; }
+.ueb-marke.voll text { fill: var(--akzent); }
+.ueb-marke.naechste text { fill: #fff; font-weight: 700; }
+.ueb-marke.naechste path { stroke: #fff; }
+.ueb-marke.ueber text { fill: var(--verlust); }
+.ueb-marke.ueber path { stroke: var(--verlust); stroke-linecap: round; }
+.ueb-marke rect { fill: rgb(127 212 245 / 0.14); stroke: var(--akzent); stroke-width: 1.2; }
+
+.ueb-kuppel { animation: ueb-quillt 260ms 110ms var(--aus) backwards; }
+.ueb-lauf { animation: ueb-laeuft 400ms cubic-bezier(0.4, 0, 0.5, 1) backwards; }
+.ueb-pfuetze { animation: ueb-quillt 260ms 260ms var(--aus) backwards; }
+@keyframes ueb-quillt { from { transform: scale(0.8, 0.05); opacity: 0; } }
+@keyframes ueb-laeuft { from { transform: translateY(-150px); } }
+
+.ueb-fuellen { display: flex; justify-content: space-between; gap: 12px; min-height: 54px; padding: 0 18px; text-align: right; font-size: 13px; line-height: 1.35; clip-path: var(--schnitt-klein); }
+.ueb-fuellen b { font-size: 18px; font-weight: 700; }
+.ueb-fuellen:disabled { opacity: 0.7; }
+/* Kleine Handys: Die Zeichnung schrumpft, die Schrift der Skala nicht */
+@media (max-height: 700px) and (max-width: 1023px) {
+  .ueb-marke text { font-size: 14.6px; }
+  .ueb-marke rect { display: none; }
+}
+@media (min-width: 1024px) { .ueb { min-height: 0; } }

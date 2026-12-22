@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "sim": "node scripts/sim-slots.ts"
+    "sim": "node scripts/sim-slots.ts",
+    "sim:blackjack": "node scripts/sim-blackjack.ts"
   },
   "dependencies": {
     "@noble/hashes": "^2.5.1",

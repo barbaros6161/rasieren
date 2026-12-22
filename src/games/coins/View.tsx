@@ -89,7 +89,6 @@ export default function View() {
       main={{ label: 'Setzen', sub: `Zahlt ${formatAmount(payoutFor(game.stake, mult))} KLG`, kind: 'bet', disabled: game.status !== 'idle', onPress: () => void game.bet() }}
       auto={game.auto}
       recent={game.recent}
-      renderRecent={(r) => (r.payout > 0 ? formatMult(r.mult) : '0×')}
       onSkip={game.skip}
       onNumber={setMin}
       stage={

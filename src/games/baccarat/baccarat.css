@@ -1,0 +1,65 @@
+.bc { container: bc / inline-size; min-width: 0; display: grid; }
+.bc-tisch { --kw: clamp(54px, 17.4cqw, 116px); display: grid; grid-template: 'spieler bank' auto 'meldung meldung' auto 'wetten wetten' minmax(96px, 1fr) 'aktionen aktionen' auto / 1fr 1fr; gap: 8px; padding: 10px; }
+
+/* Farbwelt: Spieler in Stahlblau, Bank in Bronze, Unentschieden in Stahlgrau */
+.bc .spieler, .bc-marke.spieler { --seite: #1d5067; --seite-hell: #7fd4f5; }
+.bc .bank, .bc-marke.bank { --seite: #5b4320; --seite-hell: #f0c987; }
+.bc .gleich, .bc-marke.gleich { --seite: #3a4754; --seite-hell: #cbd6e0; }
+
+.bc-hand { grid-area: spieler; display: grid; gap: 7px; justify-items: center; min-width: 0; padding: 7px 0 4px; border-radius: 4px; background: rgb(255 255 255 / 0.03); box-shadow: inset 0 0 0 1px rgb(200 222 240 / 0.08); transition: opacity var(--mittel); }
+.bc-hand.bank { grid-area: bank; }
+.bc-kopf { width: 100%; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; }
+.bc-kopf span { font: 600 18px/1 'Barlow Condensed', sans-serif; color: var(--seite-hell); }
+.bc-kopf b { min-width: 34px; height: 34px; display: grid; place-items: center; border-radius: 4px; clip-path: var(--schnitt-klein); background: var(--seite); font: 700 26px/1 'Barlow Condensed', sans-serif; }
+.bc-karten { position: relative; width: calc(var(--kw) * 2.4); height: calc(var(--kw) * 1.4); transform: translateX(calc(var(--kw) * 0.35)); transition: transform 200ms var(--aus); }
+.bc-karten[data-karten='3'] { transform: none; }
+.bc-karten > * { position: absolute; top: 0; left: 0; }
+.bc-karten > :nth-child(2) { left: calc(var(--kw) * 0.7); }
+.bc-karten > :nth-child(3) { left: calc(var(--kw) * 1.4); }
+.bc-karten > i { width: var(--kw); height: 100%; border-radius: calc(var(--kw) * 0.09); background: #141b22; box-shadow: inset 0 0 0 1.5px rgb(200 222 240 / 0.16); }
+.bc-fahne { min-height: 20px; font: 700 15px/20px 'Barlow Condensed', sans-serif; color: var(--text-leise); }
+.bc-hand.sieger { background: color-mix(in srgb, var(--seite) 45%, transparent); box-shadow: inset 0 0 0 2px var(--seite-hell); }
+.bc-hand.sieger .bc-fahne { padding: 0 12px; border-radius: 3px; background: var(--seite-hell); color: #0b0e12; animation: marke-an var(--mittel) var(--aus); }
+.bc-hand.verlierer { opacity: 0.62; }
+
+.bc-meldung { grid-area: meldung; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 10px; min-height: 22px; font-size: 14px; line-height: 22px; color: var(--text-leise); text-align: center; }
+/* Am Handy zeigen schon Rahmen und Fahne den Gewinner, dort bleibt der Satz nur für Vorleseprogramme */
+.bc-wer { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bc-meldung b { font-size: 15px; color: var(--text); }
+.bc-meldung b.gewinn { color: var(--gewinn); }
+.bc-meldung b.verlust { color: var(--verlust); }
+
+.bc-wetten { grid-area: wetten; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.bc-wette {
+  position: relative; min-width: 0; display: grid; grid-template-rows: auto auto minmax(34px, 1fr); justify-items: center; padding: 11px 4px 7px; border-radius: 4px; clip-path: var(--schnitt);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--seite) 88%, #fff), var(--seite) 45%, color-mix(in srgb, var(--seite) 72%, #000)); transition: transform var(--kurz) var(--aus);
+}
+.bc-wette > b { font: 700 clamp(15.5px, 4.8cqw, 19px)/1.1 'Barlow Condensed', sans-serif; }
+.bc-wette > span { font-size: 14px; font-weight: 600; color: var(--seite-hell); }
+.bc-wette > i { display: grid; place-items: center; font-style: normal; width: 34px; height: 34px; margin-top: 4px; align-self: center; border-radius: 17px; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.22); }
+.bc-wette > i:has(*) { width: auto; box-shadow: none; }
+.bc-wette .chip-gelegt { min-width: 34px; height: 34px; border-radius: 17px; font-size: 17px; padding: 0 8px; }
+.bc-wette::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity var(--kurz); pointer-events: none; }
+.bc-wette[aria-disabled='true'] { cursor: default; }
+.bc-wette[aria-disabled='false']:active { transform: scale(0.97); }
+.bc-wette:focus-visible { outline-offset: -4px; }
+.bc-wette.treffer { box-shadow: inset 0 0 0 3px var(--seite-hell); }
+@media (hover: hover) { .bc-wette[aria-disabled='false']:hover::after { opacity: 0.07; } }
+
+.bc-aktionen { grid-area: aktionen; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bc-marke { display: grid; place-items: center; height: 28px; border-radius: 3px; clip-path: var(--schnitt-klein); background: var(--seite); color: #fff; font: 700 16px/1 'Barlow Condensed', sans-serif; }
+.spiel-baccarat .ergebnisse li { flex: 0 1 36px; padding: 0; min-width: 0; background: none; place-items: stretch; }
+
+@container bc (min-width: 560px) {
+  .bc-tisch { --kw: min(16.6cqw, 148px); grid-template-rows: minmax(min-content, 1fr) auto minmax(128px, 0.7fr) auto; gap: 14px; padding: 18px; }
+  .bc-hand { grid-template-rows: auto 1fr auto; align-items: center; gap: 14px; padding: 14px 0 10px; }
+  .bc-kopf { padding: 0 18px; }
+  .bc-kopf span { font-size: 24px; }
+  .bc-kopf b { min-width: 48px; height: 48px; font-size: 38px; }
+  .bc-fahne { font-size: 18px; min-height: 24px; line-height: 24px; }
+  .bc-meldung, .bc-meldung b { font-size: 16px; }
+  .bc-wer { position: static; width: auto; height: auto; clip-path: none; }
+  .bc-wette > b { font-size: 26px; }
+  .bc-wette > span { font-size: 17px; }
+  .bc-wette > i, .bc-wette .chip-gelegt { min-width: 44px; height: 44px; border-radius: 22px; font-size: 21px; }
+}

@@ -149,6 +149,7 @@ export function GameFrame(p: FrameProps) {
         e.preventDefault()
         if (el instanceof HTMLElement) el.blur()
         if (!l.main.disabled) l.main.onPress()
+        else l.p.onSkip?.()
       } else if ((key === 'a' || key === 'd') && l.p.stake && !l.p.locked && !l.p.auto?.running) {
         l.p.stake.onChange(clamp(key === 'a' ? Math.floor(l.stake / 2) : l.stake * 2, LIMITS.minStake, LIMITS.maxStake))
       } else if ((key === 'a' || key === 'd') && l.p.onScale && !l.p.locked && !l.p.auto?.running) l.p.onScale(key === 'a' ? -50 : 100)
@@ -198,7 +199,7 @@ export function GameFrame(p: FrameProps) {
         {autoMode && <AutoPanel auto={auto!} />}
         {auto && (auto.running || (autoMode && auto.played > 0)) && (
           <p className="auto-stand num" role="status">
-            <span className="leise">{auto.played} Runden</span>
+            <span className="leise">{auto.played} {auto.played === 1 ? 'Runde' : 'Runden'}</span>
             <b className={auto.net > 0 ? 'gewinn' : auto.net < 0 ? 'verlust' : ''}>{auto.net > 0 ? '+' : auto.net < 0 ? '−' : ''}{formatAmount(Math.abs(auto.net))} KLG</b>
           </p>
         )}

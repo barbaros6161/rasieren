@@ -1,0 +1,50 @@
+/* So hoch, dass am Handy alle Knöpfe darunter ohne Scrollen sichtbar sind */
+.par { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: clamp(310px, 100svh - var(--oben) - var(--unten) - 352px, 520px); }
+.par .leiter-hud small { white-space: nowrap; }
+.par .leiter-notiz { color: var(--text); font-weight: 550; padding-bottom: 2px; }
+
+/* Übersicht aller 20 Plattformen */
+.par-karte { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 3px; padding: 10px 14px 0; }
+.par-karte li { position: relative; height: 10px; border-radius: 2px; background: #33404c; }
+.par-karte li:last-child { clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%); }
+.par-karte .passiert { background: var(--akzent); }
+.par-karte .ziel { box-shadow: inset 0 0 0 2px var(--akzent); }
+.par-karte .falle { background: #7c3f24; }
+.par-karte .falle::before, .par-karte .falle::after { content: ''; position: absolute; left: 50%; top: 50%; width: 9px; height: 2px; margin: -1px 0 0 -4.5px; background: #ffc6a5; rotate: 45deg; }
+.par-karte .falle::after { rotate: -45deg; }
+.par-karte .treffer { background: #c0502f; box-shadow: 0 0 0 1.5px #ffc6a5; }
+
+/* Alle Maße der Welt hängen an der Höhe der Szene, die Breite zeigt mehr oder weniger Plattformen */
+.par-szene { container-type: size; position: relative; overflow: hidden; }
+.par-welt { --e: min(100cqh / 275, 100cqw / 295); position: absolute; inset: auto 0 0; height: calc(var(--e) * 275); }
+.par-ebene { position: absolute; left: clamp(var(--e) * 78, 27cqw, var(--e) * 170); top: 0; width: 0; height: 100%; will-change: transform; }
+.par-ebene > svg { width: calc(var(--e) * 100); height: 100%; overflow: visible; }
+.par-fern { fill: #1b252e; }
+.par-figur { height: 0; }
+.par-figur > svg { position: absolute; left: calc(var(--e) * -30); top: calc(var(--e) * -110); width: calc(var(--e) * 60); height: calc(var(--e) * 114); }
+.par-figur > svg.jubelt { animation: par-jubelt 420ms var(--aus); }
+@keyframes par-jubelt { 40% { transform: translateY(-16%); } }
+
+.par-bahn text { fill: #f1f6fa; font: 650 13px 'Inter', sans-serif; font-variant-numeric: tabular-nums; }
+.par-bahn .eng { font-size: 11.5px; }
+.par-platte.naechste text { fill: #fff; font-weight: 750; }
+.par-riss { fill: none; stroke: #20100a; stroke-width: 2.5; }
+.par-kreuz { stroke: #ff9b83; stroke-width: 4; stroke-linecap: round; }
+.par-platte.falle { animation: einblenden 240ms ease-out; }
+.par-platte.bruch text, .par-platte.bruch .par-riss { opacity: 0; }
+.par-platte.bruch .par-links { transform: translate(-15px, 74px) rotate(48deg); animation: par-links 260ms cubic-bezier(0.5, 0, 0.9, 0.6) backwards; }
+.par-platte.bruch .par-rechts { transform: translate(17px, 70px) rotate(-54deg); animation: par-rechts 280ms cubic-bezier(0.5, 0, 0.9, 0.6) backwards; }
+@keyframes par-links { from { transform: none; } }
+@keyframes par-rechts { from { transform: none; } }
+
+.par-szene .ergebnis-marke { left: 66%; top: 32%; }
+
+.par-weiter { display: flex; justify-content: space-between; gap: 12px; min-height: 54px; padding: 0 18px; text-align: right; font-size: 13px; line-height: 1.35; clip-path: var(--schnitt-klein); }
+.par-weiter b { font-size: 18px; font-weight: 700; }
+.par-weiter:disabled { opacity: 0.7; }
+@media (min-width: 1024px) { .par { min-height: 0; } }
+/* Kleine Handys: Die Welt schrumpft, die Schrift nicht */
+@media (max-height: 700px) and (max-width: 1023px) {
+  .par-bahn text { font-size: 14px; }
+  .par-bahn .eng { font-size: 13.8px; paint-order: stroke; stroke: #33404c; stroke-width: 4px; }
+}

@@ -133,7 +133,7 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
       if (l.mounted) {
         setView(next)
         setRoundStake(result.round.stake)
-        if (result.finished) setLast(null)
+        if (result.finished || action === null) setLast(null)
         await l.config.present?.(next, clock, { finished: result.finished, action, stake: result.round.stake, payout: result.round.payout })
       }
     } finally {

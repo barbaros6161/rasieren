@@ -1,0 +1,64 @@
+/* Schwarz und Glutrot. In den Freispielen (.frei) steigt die Lava. */
+.schmiede.automat { position: relative; inset: auto; overflow: hidden; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; background: radial-gradient(90% 55% at 50% 55%, #4d160a, transparent 75%), #0d0807; --walze: rgb(10 5 4 / 0.8); }
+.schmiede > .automat-kopf, .schmiede-fuss { position: relative; }
+.schmiede > .automat-kopf { min-height: 36px; padding-bottom: 2px; }
+.schmiede-szene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.schmiede-szene.lava { opacity: 0; transform: translateY(30px); transition: opacity 600ms ease, transform 900ms var(--aus); background: radial-gradient(100% 70% at 50% 100%, rgb(214 58 14 / 0.42), transparent 75%); }
+.schmiede.frei .lava { opacity: 1; transform: none; }
+.schmiede-hinweis { display: flex; align-items: center; gap: 6px; color: #dcbfb0; font-size: 13px; }
+.schmiede-hinweis svg { width: 20px; height: 20px; }
+
+/* Multiplikatorleiter: Eisenplatten, die der Reihe nach glühen */
+.schmiede-leiter { position: relative; justify-self: center; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; width: min(100% - 24px, 78svh); }
+.schmiede-leiter > div { position: relative; }
+.schmiede-leiter > div::before { content: ''; position: absolute; inset: -9px -5px; background: radial-gradient(closest-side, rgb(255 106 26 / 0.75), transparent); opacity: 0; transition: opacity 200ms; }
+.schmiede-leiter span { position: relative; display: grid; place-items: center; height: 32px; font: 700 21px/1 'Barlow Condensed', sans-serif; color: #c9ada0; background: linear-gradient(#3a2a26, #261a17); clip-path: var(--schnitt-klein); overflow: hidden; isolation: isolate; }
+.schmiede-leiter span::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#ffd27a, #ff7a24 60%, #e8501a); opacity: 0; transition: opacity 200ms; }
+.schmiede-leiter .war span { color: #ff9d66; }
+.schmiede-leiter .an span { color: #210a04; }
+.schmiede-leiter .an::before, .schmiede-leiter .an span::before { opacity: 1; }
+.schmiede-leiter .an span { animation: schmiede-schlag 260ms var(--aus); }
+@keyframes schmiede-schlag { from { transform: scale(1.22); } }
+
+.schmiede .walzen { width: min(100% - 24px, 78svh); margin: 10px 0 8px; border-radius: 4px; --luecke: 4px; background: #150b08; box-shadow: 0 0 0 3px #1a100d, 0 0 0 6px #4a3029, 0 0 0 7px #b06a44, 0 0 34px 6px rgb(255 77 20 / 0.2); }
+.schmiede.frei .walzen { box-shadow: 0 0 0 3px #1a100d, 0 0 0 6px #7d2f14, 0 0 0 7px #ff9a4a, 0 0 40px 10px rgb(255 77 20 / 0.42); }
+.schmiede .walze { border-radius: 2px; }
+.schmiede .zelle { position: relative; padding: 4%; }
+.schmiede .zelle > svg { position: relative; }
+.schmiede .walzen.wertung .zelle:not(.treffer) { opacity: 0.28; }
+.schmiede .zelle.treffer::before { content: ''; position: absolute; inset: 0; background: radial-gradient(closest-side, rgb(255 122 36 / 0.62), rgb(255 77 20 / 0.12) 85%, transparent); animation: einblenden 160ms ease-out; }
+.schmiede .zelle.weg::after { content: ''; position: absolute; inset: 4%; border-radius: 50%; background: radial-gradient(closest-side, #fff0c2, #ff8a34 45%, rgb(255 77 20 / 0) 80%); animation: schmiede-verglueht 200ms ease-out forwards; }
+@keyframes schmiede-verglueht { from { transform: scale(0.5); opacity: 0.95; } to { transform: scale(1.35); opacity: 0; } }
+/* Jede Zelle fällt genau so viele Reihen, wie unter ihr frei wurden */
+.schmiede .zelle.faellt { animation: schmiede-faellt 250ms cubic-bezier(0.45, 0.05, 0.7, 1.12) backwards; }
+.schmiede .zelle.faellt svg { animation: none; }
+@keyframes schmiede-faellt { from { transform: translateY(calc(var(--fall, 1) * -100%)); } }
+.schmiede.spannung .walze.dreht { box-shadow: inset 0 0 0 2px #ffc069; }
+.schmiede .walze.haelt .schmiede-ruf { animation: schmiede-ruf 700ms ease-out; }
+@keyframes schmiede-ruf { 20% { opacity: 1; } 100% { opacity: 0; } }
+.schmiede .treffer .schmiede-ruf { opacity: 1; animation: none; }
+
+.schmiede-fuss { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 54px; padding: 4px 14px 6px; }
+.schmiede-fuss p { display: grid; justify-items: center; text-align: center; align-content: center; line-height: 1.3; min-width: 0; }
+.schmiede-fuss small { font-size: 13px; color: #e2c8ba; min-height: 17px; }
+.schmiede-fuss b { font-size: 17px; font-weight: 700; }
+.schmiede-fuss button { min-height: 44px; margin-left: auto; padding: 0 14px; border-radius: 4px; font-size: 14px; font-weight: 600; color: #ffe3cf; background: rgb(20 6 3 / 0.55); box-shadow: inset 0 0 0 1px rgb(255 154 74 / 0.4); transition: background-color var(--kurz); }
+.schmiede-fuss:has(button) p { justify-items: start; white-space: nowrap; }
+@media (hover: hover) { .schmiede-fuss button:hover { background: rgb(20 6 3 / 0.8); } }
+
+.schmiede > .schmiede-tafel { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 0 24px; text-align: center; background: radial-gradient(circle at 50% 50%, rgb(112 30 10 / 0.95), rgb(13 6 5 / 0.95) 72%); animation: einblenden 200ms ease-out; }
+.schmiede-tafel svg { width: clamp(92px, 28vw, 150px); animation: schmiede-auf 420ms cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
+.schmiede-tafel .display { font-size: clamp(42px, 13vw, 70px); color: #ffe7c2; animation: schmiede-auf 320ms 100ms var(--aus) backwards; }
+.schmiede-tafel span { text-wrap: balance; font-size: 15px; font-weight: 600; color: #ffc9a0; animation: einblenden 300ms 200ms ease-out backwards; }
+@keyframes schmiede-auf { from { transform: scale(1.5); opacity: 0; } }
+@media (min-width: 1024px) {
+  .schmiede .walzen, .schmiede-leiter { width: min(100% - 40px, 82svh); }
+  .schmiede .walzen { --luecke: 6px; margin: 14px 0 10px; }
+  .schmiede > .automat-kopf { padding-inline: 20px; font-size: 15px; min-height: 46px; }
+  .schmiede-leiter span { height: 40px; font-size: 26px; }
+  .schmiede-fuss { padding-inline: 20px; min-height: 64px; }
+  .schmiede-fuss b { font-size: 21px; }
+  .schmiede-tafel svg { width: 160px; }
+}
+/* Ohne Bewegung stünde das Zierband still und sähe wie ein Ergebnis aus */
+@media (prefers-reduced-motion: reduce) { .schmiede .walze-band { opacity: 0.25; } }

@@ -1,0 +1,140 @@
+/* overflow: clip statt hidden, damit das Rad innerhalb der hohen Spielfläche mitscrollen kann */
+.spiel-roulette .buehne { overflow: clip; }
+.rl { container: rl / inline-size; min-width: 0; display: grid; }
+.rl-tisch { position: relative; display: grid; align-content: start; gap: 8px; padding: 8px; }
+
+/* Am Handy stehen die letzten Zahlen über dem Tableau, sonst lägen sie außer Sicht */
+.spiel-roulette .spiel-kopf { order: -2; }
+.spiel-roulette .ergebnisse { order: -1; }
+.spiel-roulette .ergebnisse:empty::before { content: 'Hier stehen gleich die letzten Zahlen'; align-self: center; font-size: 13px; color: var(--text-leise); }
+.spiel-roulette .ergebnisse li { flex: 0 1 46px; padding: 0; min-width: 0; background: none; place-items: stretch; }
+.rl-marke { display: flex; align-items: center; justify-content: center; gap: 2px; height: 28px; border-radius: 3px; color: #fff; font: 700 16.5px/1 'Barlow Condensed', sans-serif; }
+.rl-marke small { font-size: 12px; font-weight: 600; }
+.rl-marke.rot, .rl-feld.rot { background: linear-gradient(155deg, #bf434d, #98303a); clip-path: var(--schnitt-klein); }
+.rl-marke.schwarz, .rl-feld.schwarz { background: linear-gradient(155deg, #333f4b, #1c242c); }
+.rl-marke.null, .rl-feld.null { background: linear-gradient(155deg, #26805f, #185a43); }
+
+.rl-stand { display: none; }
+.rl-seite { display: grid; gap: 4px; min-width: 0; }
+.rl-seite .segmente button { padding: 0 2px; }
+.rl-hilfe { min-height: 20px; font-size: 13.5px; line-height: 20px; color: var(--text-leise); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Tableau, senkrecht ---------- */
+.rl-tableau { --reihe: 44px; display: grid; grid-template: 'wa wa zahlen' var(--reihe) 'chancen dutzende zahlen' calc(12 * var(--reihe)) 'wb wb zahlen' var(--reihe) / 60px 61px minmax(0, 1fr); -webkit-touch-callout: none; }
+.rl-winkel-a { grid-area: wa; padding: 0 9px 4px 0; }
+.rl-winkel-b { grid-area: wb; padding: 4px 9px 0 0; }
+.rl-winkel-a .chip-aktionen, .rl-winkel-b .chip-aktionen { height: 100%; gap: 3px; }
+.rl-winkel-a .chip-aktionen { grid-template-columns: 45fr 55fr; }
+.rl-winkel-a .chip-aktionen button, .rl-winkel-b .chip-aktionen button { min-height: 0; height: 100%; }
+.rl-chancen { grid-area: chancen; display: grid; grid-auto-rows: 1fr; }
+.rl-dutzende { grid-area: dutzende; display: grid; grid-auto-rows: 1fr; margin-right: 14px; }
+.rl-zahlen { grid-area: zahlen; position: relative; margin: var(--reihe) 0; }
+
+.rl-feld {
+  position: relative; display: grid; place-items: center; min-width: 0; margin: 1.5px; border-radius: 3px; color: #fff;
+  background: linear-gradient(155deg, #2b3743, #212b35); font: 700 21px/1 'Barlow Condensed', sans-serif;
+}
+.rl-feld::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity var(--kurz); pointer-events: none; }
+.rl-feld > span { transition: transform var(--kurz) var(--aus); }
+.rl-feld.aussen { font-size: 15.5px; font-weight: 600; box-shadow: inset 0 0 0 1px rgb(200 222 240 / 0.1); }
+.rl-feld small { display: block; font-size: 12px; font-weight: 600; color: var(--text-leise); }
+.rl-feld .chip-gelegt { position: absolute; z-index: 2; bottom: 5px; left: 50%; translate: -50% 0; }
+.rl-dutzende .rl-feld > span:first-child { writing-mode: vertical-rl; rotate: 180deg; }
+.rl-feld.kolonne .chip-gelegt { left: auto; right: 5px; bottom: 50%; translate: 0 50%; }
+.rl-feld.kolonne.belegt > span:first-child { transform: translateX(-13px); }
+.rl-tableau[aria-disabled='true'] button { cursor: default; }
+.rl-feld.gedeckt::after { opacity: 0.26; }
+.rl-tableau[aria-disabled='false'] .rl-feld:active::after { opacity: 0.2; }
+@media (hover: hover) { .rl-tableau[aria-disabled='false'] .rl-feld.aussen:hover::after { opacity: 0.1; } }
+.rl-feld:focus-visible { outline-offset: -3px; }
+.rl-feld.belegt.zahl > span { transform: translateY(-12px); }
+.rl-feld.gefallen { box-shadow: inset 0 0 0 3px #fff; }
+.rl-feld.gefallen > span { animation: rl-puls 420ms var(--aus); }
+@keyframes rl-puls { from { transform: scale(1.9); } }
+.rl-feld.treffer { box-shadow: inset 0 0 0 2px var(--treffer, var(--text)); }
+
+.rl-platz {
+  position: absolute; margin: 0; padding: 0;
+  left: calc(var(--u0) / 3 * 100%); width: calc((var(--u1) - var(--u0)) / 3 * 100%);
+  top: calc(var(--v0) / 12 * 100%); height: calc((var(--v1) - var(--v0)) / 12 * 100%);
+}
+.rl-feld.rl-platz { border: solid transparent; border-width: 1.5px; background-clip: padding-box; border-radius: 4.5px; }
+.rl-chip { position: absolute; z-index: 4; left: calc(var(--u) / 3 * 100%); top: calc(var(--v) / 12 * 100%); transform: translate(-50%, -50%); pointer-events: none; }
+.rl-chip.auf-zahl { z-index: 3; transform: translate(-50%, calc(-50% + 9px)); }
+
+/* Kanten und Ecken: groß bei gewählter Wettart, fein nur für die Maus */
+.rl-kante { z-index: 2; }
+.rl-kante::before { content: ''; position: absolute; left: calc(var(--pu) * 100%); top: calc(var(--pv) * 100%); width: var(--punkt, 12px); height: var(--punkt, 12px); margin: calc(var(--punkt, 12px) / -2); border-radius: 50%; background: #d9f0fa; box-shadow: 0 0 0 3px rgb(11 14 18 / 0.75), 0 0 0 4px rgb(127 212 245 / 0.6); transition: transform var(--kurz) var(--aus); }
+.rl-kante:active::before { transform: scale(1.35); }
+.rl-kante:focus-visible { outline: 0; }
+.rl-kante:focus-visible::before { background: var(--akzent); transform: scale(1.5); }
+.rl-kante.belegt::before { opacity: 0; }
+.rl-kante.raute { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.rl-kante.gross.zipfel { clip-path: polygon(0 0, 100% 0, 100% 66.67%, 50% 100%, 0 66.67%); }
+.rl-tableau:not([data-art='zahl']) .zahl:not(.gedeckt):not(.gefallen) > span { opacity: 0.72; }
+.rl-kante.fein { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .rl-tableau[data-art='zahl'] .rl-kante.fein { display: block; position: absolute; left: calc(var(--u) / 3 * 100%); top: calc(var(--v) / 12 * 100%); width: 18px; height: 18px; transform: translate(-50%, -50%); clip-path: none; }
+  .rl-tableau[data-art='zahl'] .rl-kante.fein::before { left: 50%; top: 50%; opacity: 0; }
+  .rl-tableau[data-art='zahl'] .rl-kante.fein:hover:not(.belegt)::before { opacity: 1; }
+  .rl-kante.fein.u { height: 26px !important; width: 14px !important; }
+  .rl-kante.fein.v { width: 44px !important; height: 13px !important; }
+  .rl-kante.fein.punkt { z-index: 3; }
+}
+
+/* ---------- Rad ---------- */
+.rl-rad { position: absolute; inset: 0; z-index: 6; background: rgb(8 11 15 / 0.86); opacity: 0; visibility: hidden; transition: opacity 180ms ease-out, visibility 0s 180ms; scroll-margin-top: calc(var(--kopf) + var(--oben) + 8px); }
+.rl-rad.offen { opacity: 1; visibility: visible; transition-delay: 0s; }
+.rl-scheibe { container-type: inline-size; position: sticky; top: calc(var(--kopf) + var(--oben) + 20px); width: min(100% - 20px, 420px, max(220px, 100svh - 250px)); aspect-ratio: 1; margin: 34px auto; }
+@media (max-height: 560px) { .rl-scheibe { top: calc(var(--kopf) + var(--oben) + 6px); margin-top: 6px; } }
+.rl-scheibe > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rl-kranz { filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.55)); }
+.rl-laeufer { will-change: transform; }
+.rl-laeufer text { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; }
+.rl-umlauf { will-change: transform; pointer-events: none; }
+.rl-umlauf i { position: absolute; left: 46.25%; top: 46.25%; width: 7.5%; height: 7.5%; border-radius: 50%; opacity: 0; background: radial-gradient(circle at 36% 32%, #fff 0 22%, #dfe8f0 48%, #8b99a7); box-shadow: 0 2px 4px rgb(0 0 0 / 0.65); }
+.rl-scheibe .rl-nabe { inset: 31%; width: 38%; height: 38%; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 20%, #26313c, #10161c 70%); box-shadow: 0 0 0 2px #c5d1dc, 0 3px 10px rgb(0 0 0 / 0.6); }
+.rl-ergebnis { display: grid; justify-items: center; gap: 2px; text-align: center; white-space: nowrap; animation: marke-an var(--mittel) var(--aus); }
+.rl-ergebnis b { font: 700 14.4cqw/0.9 'Barlow Condensed', sans-serif; }
+.rl-ergebnis span { font-size: max(11.5px, 3.9cqw); font-weight: 600; line-height: 1.1; color: var(--text-leise); }
+.rl-ergebnis small { font: 700 max(11.5px, 4.7cqw)/1.1 'Barlow Condensed', sans-serif; }
+.rl-ergebnis small.lang { font-size: max(11.5px, 3.9cqw); }
+
+/* ---------- Breite Spielfläche: Tableau waagerecht, Rad fest darüber ---------- */
+@container rl (min-width: 600px) {
+  /* Im Querformat am Handy bleibt das Rad eine Überblendung, sonst läge es beim Drehen außer Sicht */
+  @media (min-height: 561px) {
+    .rl-tisch { grid-template: 'rad seite' 1fr 'tableau tableau' auto / auto minmax(0, 1fr); gap: 16px 24px; padding: 16px; align-content: stretch; }
+    .rl-seite { grid-area: seite; align-self: center; gap: 12px; }
+    .rl-stand { display: grid; justify-items: center; line-height: 1.25; }
+    .rl-stand small { font-size: 13px; color: var(--text-leise); }
+    .rl-stand b { font: 700 44px/1.05 'Barlow Condensed', sans-serif; }
+    .rl-stand span { font-size: 13px; }
+    .rl-hilfe { white-space: normal; min-height: 40px; }
+    .rl-rad { grid-area: rad; position: static; background: none; opacity: 1; visibility: visible; align-self: center; }
+    .rl-scheibe { position: relative; top: 0; margin: 0; width: clamp(280px, 46cqw, 430px); }
+    .rl-tableau { grid-area: tableau; }
+  }
+
+  .rl-tableau { --punkt: 8px; --reihe: clamp(44px, 6.4cqw, 54px); grid-template: 'zahlen zahlen zahlen' calc(3 * var(--reihe)) 'wa dutzende wb' var(--reihe) 'wa chancen wb' var(--reihe) / minmax(0, 1fr) minmax(0, 12fr) minmax(0, 1fr); }
+  .rl-winkel-a, .rl-winkel-b { padding: 4px 1.5px 0; }
+  .rl-winkel-a .chip-aktionen, .rl-winkel-b .chip-aktionen { grid-template-columns: 1fr; grid-auto-flow: row; grid-auto-rows: 1fr; }
+  .rl-winkel-a .chip-aktionen span { display: none; }
+  .rl-chancen, .rl-dutzende { grid-auto-flow: column; grid-auto-rows: auto; grid-auto-columns: 1fr; margin: 0; }
+  .rl-dutzende .rl-feld > span:first-child { writing-mode: horizontal-tb; rotate: none; }
+  .rl-zahlen { margin: 0 calc(100% / 14); }
+  .rl-feld .chip-gelegt { left: auto; right: 6px; bottom: 50%; translate: 0 50%; }
+  .rl-feld.kolonne .chip-gelegt { left: 50%; right: auto; bottom: 3px; translate: -50% 0; }
+  .rl-feld.kolonne.belegt > span:first-child { transform: translateY(-4px); }
+  .rl-feld.kolonne.belegt small { opacity: 0; }
+  .rl-chancen .belegt > span:first-child { transform: translateX(-13px); }
+  .rl-platz { left: calc(var(--v0) / 12 * 100%); width: calc((var(--v1) - var(--v0)) / 12 * 100%); top: calc((3 - var(--u1)) / 3 * 100%); height: calc((var(--u1) - var(--u0)) / 3 * 100%); }
+  .rl-chip, .rl-tableau[data-art='zahl'] .rl-kante.fein { left: calc(var(--v) / 12 * 100%); top: calc((3 - var(--u)) / 3 * 100%); }
+  .rl-kante::before { left: calc(var(--pv) * 100%); top: calc((1 - var(--pu)) * 100%); }
+  .rl-kante.gross.zipfel { clip-path: polygon(0 0, 66.67% 0, 100% 50%, 66.67% 100%, 0 100%); }
+  .rl-kante.fein.u { width: 26px !important; height: 14px !important; }
+  .rl-kante.fein.v { width: 13px !important; height: 26px !important; }
+}
+@media (min-width: 1024px) {
+  .spiel-roulette .spiel-kopf, .spiel-roulette .ergebnisse { order: 0; }
+}

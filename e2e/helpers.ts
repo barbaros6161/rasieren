@@ -70,5 +70,5 @@ export async function topUp(page: Page, amount: string): Promise<void> {
   await go(page, '/wallet')
   await page.getByLabel('Betrag').fill(amount)
   await page.getByRole('button', { name: 'Spielgeld hinzufügen' }).click()
-  await expect(page.locator('.meldung').first()).toContainText('hinzugefügt')
+  await expect(page.locator('.meldung').filter({ hasText: 'hinzugefügt' }).first()).toBeVisible()
 }
