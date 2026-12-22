@@ -66,7 +66,8 @@ export function parseDecimal(input: string, digits = 2): number | null {
   if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return null
   const [whole = '', frac = ''] = s.split('.')
   const units = Number((whole || '0') + frac.slice(0, digits).padEnd(digits, '0'))
-  return Number.isSafeInteger(units) ? units : null
+  // Zu große Werte bleiben groß, damit Eingabefelder sie auf ihre Obergrenze setzen
+  return Math.min(units, Number.MAX_SAFE_INTEGER)
 }
 
 /** Für Eingabefelder: ohne Tausenderpunkte, damit das Bearbeiten nicht springt */

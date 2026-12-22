@@ -3,7 +3,7 @@ import { announce, holdPayout, setPlaying, showError, syncProfile, toast, useApp
 import { play } from '../../core/audio/audio.ts'
 import { afterRound, STOP_TEXT, type AutoConfig, type Stakes, type StopReason } from '../../core/autobet/autobet.ts'
 import type { GameEngine } from '../../core/engine/types.ts'
-import { formatAmount, formatMult } from '../../core/money/money.ts'
+import { formatAmount, formatMult, formatSigned } from '../../core/money/money.ts'
 import { actOnRound, loadOpenRound, outcomeOf, placeBet, PlayError, type Outcome, type RoundResult } from '../../core/rounds/service.ts'
 import { Clock } from './clock.ts'
 import { prefKey, readAuto, readStake, usePrefs, writeAuto, writeOptions, writeStake, DEFAULT_STAKE } from './prefs.ts'
@@ -247,7 +247,7 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
     if (l.mounted) {
       setAuto({ running: false, ...progress })
       setPlaying(l.roundId !== null)
-      if (l.stop && l.stop !== 'user') toast(`${STOP_TEXT[l.stop]} Ergebnis: ${formatAmount(progress.net)} KLG`, progress.net > 0 ? 'win' : 'info')
+      if (l.stop && l.stop !== 'user') toast(`${STOP_TEXT[l.stop]} Ergebnis: ${formatSigned(progress.net)} KLG`, progress.net > 0 ? 'win' : 'info')
     }
   }, [currentOptions, engine, key, rawAct, rawBet])
 

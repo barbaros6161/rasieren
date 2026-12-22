@@ -135,6 +135,15 @@ export function App() {
     }
   }, [])
   useEffect(() => {
+    // iOS lässt das Eingabefeld beim Tippen auf einen Knopf aktiv: Eingabe übernehmen und Tastatur schließen
+    const leaveField = (e: MouseEvent): void => {
+      const field = document.activeElement
+      if (field instanceof HTMLInputElement && field.inputMode === 'decimal' && e.target instanceof Element && e.target.closest('button')) field.blur()
+    }
+    document.addEventListener('click', leaveField, true)
+    return () => document.removeEventListener('click', leaveField, true)
+  }, [])
+  useEffect(() => {
     // Ohne Rückgabe: scrollTo liefert in neuen Browsern ein Promise
     scrollTo(0, 0)
   }, [name])

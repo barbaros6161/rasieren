@@ -31,8 +31,23 @@ const need = <T>(value: T | undefined, what: string): T => {
   return value
 }
 
+/**
+ * Schreibaufträge einer Transaktion. Sie laufen gemeinsam statt nacheinander: Jede einzeln abgewartete
+ * Anfrage kostet einen Umlauf zum Speicherprozess, bei Auto-Bet summiert sich das.
+ */
+class Writes {
+  private readonly jobs: Promise<unknown>[] = []
+  add(job: Promise<unknown>): void {
+    job.catch(() => undefined) // Bei Abbruch meldet die Transaktion den Fehler
+    this.jobs.push(job)
+  }
+  async done(): Promise<void> {
+    await Promise.all(this.jobs)
+  }
+}
+
 /** Bucht einen Betrag und führt das Guthaben mit. Gibt den tatsächlich gebuchten Betrag zurück. */
-async function book(tx: WriteTx, profile: Profile, type: LedgerType, amount: number, time: number, round?: Round): Promise<number> {
+function book(tx: WriteTx, writes: Writes, profile: Profile, type: LedgerType, amount: number, time: number, round?: Round): number {
   const real = amount > 0 ? Math.min(amount, LIMITS.maxBalance - profile.balance) : amount
   if (real === 0) return 0
   if (profile.balance + real < 0) throw new PlayError('balance', 'Dein Guthaben reicht dafür nicht.')
@@ -42,7 +57,7 @@ async function book(tx: WriteTx, profile: Profile, type: LedgerType, amount: num
     entry.roundId = round.id!
     entry.gameId = round.gameId
   }
-  await tx.objectStore('ledger').add(entry)
+  writes.add(tx.objectStore('ledger').add(entry))
   return real
 }
 
@@ -82,17 +97,20 @@ function updateStreak(streak: Streak, outcome: Outcome): void {
 }
 
 /** Schließt eine beendete Runde ab: Auszahlung, Tagessumme, Serien */
-async function finish<O, S, A>(tx: WriteTx, engine: GameEngine<O, S, A>, profile: Profile, round: Round, state: S, time: number): Promise<number> {
+async function finish<O, S, A>(tx: WriteTx, writes: Writes, engine: GameEngine<O, S, A>, profile: Profile, round: Round, state: S, time: number): Promise<number> {
   round.status = 'done'
   round.finishedAt = time
   round.payout = engine.payout(state)
   round.multiplier = engine.multiplier ? engine.multiplier(state) : effectiveMult(round.payout, round.stake)
-  const credited = round.payout > 0 ? await book(tx, profile, 'payout', round.payout, time, round) : 0
+  const credited = round.payout > 0 ? book(tx, writes, profile, 'payout', round.payout, time, round) : 0
   profile.doneRounds++
 
   const daily = tx.objectStore('dailyStats')
+  const streaks = tx.objectStore('streaks')
   const date = localDate(time)
-  const day = (await daily.get([profile.id, date, round.gameId])) ?? {
+  const groups = [round.gameId, 'alle'] as const
+  const [savedDay, ...savedStreaks] = await Promise.all([daily.get([profile.id, date, round.gameId]), ...groups.map((g) => streaks.get([profile.id, g]))])
+  const day = savedDay ?? {
     profileId: profile.id, date, gameId: round.gameId, rounds: 0, wagered: 0, paid: 0, maxWin: 0, maxMultiplier: 0,
   }
   day.rounds++
@@ -100,16 +118,14 @@ async function finish<O, S, A>(tx: WriteTx, engine: GameEngine<O, S, A>, profile
   day.paid += credited
   day.maxWin = Math.max(day.maxWin, credited - round.stake)
   day.maxMultiplier = Math.max(day.maxMultiplier, round.multiplier)
-  await daily.put(day)
+  writes.add(daily.put(day))
 
   const outcome = outcomeOf(round.stake, round.payout)
-  for (const gameId of [round.gameId, 'alle'] as const) {
-    const streak = (await tx.objectStore('streaks').get([profile.id, gameId])) ?? {
-      profileId: profile.id, gameId, currentWin: 0, currentLoss: 0, maxWin: 0, maxLoss: 0,
-    }
+  groups.forEach((gameId, i) => {
+    const streak = savedStreaks[i] ?? { profileId: profile.id, gameId, currentWin: 0, currentLoss: 0, maxWin: 0, maxLoss: 0 }
     updateStreak(streak, outcome)
-    await tx.objectStore('streaks').put(streak)
-  }
+    writes.add(streaks.put(streak))
+  })
   return credited
 }
 
@@ -133,28 +149,35 @@ export async function placeBet<O, S, A>(
   const time = extra.now ?? Date.now()
 
   const result = await writeTx(async (tx) => {
-    const profile = need(await tx.objectStore('profiles').get(profileId), 'Das Profil')
+    const writes = new Writes()
+    const [saved, openRound, seed] = await Promise.all([
+      tx.objectStore('profiles').get(profileId),
+      tx.objectStore('rounds').index('byStatus').getKey([profileId, 'open', engine.id]),
+      activeSeed(tx, profileId),
+    ])
+    const profile = need(saved, 'Das Profil')
     if (profile.balance < stake) throw new PlayError('balance', 'Dein Guthaben reicht dafür nicht.')
-    if (await tx.objectStore('rounds').index('byStatus').getKey([profileId, 'open', engine.id]))
-      throw new PlayError('open-round', 'In diesem Spiel läuft noch eine Runde.')
-    const seed = await activeSeed(tx, profileId)
+    if (openRound) throw new PlayError('open-round', 'In diesem Spiel läuft noch eine Runde.')
     const round: Round = {
       profileId, gameId: engine.id, time, baseStake: stake, stake, payout: 0, multiplier: 0,
       options, actions: [], seedId: seed.id!, nonce: seed.nextNonce, rulesVersion: engine.rulesVersion, status: 'open',
     }
     if (extra.startedAt !== undefined) round.startedAt = extra.startedAt
     seed.nextNonce++
-    await tx.objectStore('seeds').put(seed)
+    writes.add(tx.objectStore('seeds').put(seed))
     round.id = await tx.objectStore('rounds').add(round)
-    await book(tx, profile, 'stake', -stake, time, round)
+    book(tx, writes, profile, 'stake', -stake, time, round)
 
     const { state } = replay(engine, round, seed)
     let credited = 0
     const finished = engine.isFinished(state)
-    if (finished) credited = await finish(tx, engine, profile, round, state, time)
-    await tx.objectStore('rounds').put(round)
+    if (finished) {
+      credited = await finish(tx, writes, engine, profile, round, state, time)
+      writes.add(tx.objectStore('rounds').put(round))
+    }
     profile.recent = [engine.id, ...profile.recent.filter((g) => g !== engine.id)].slice(0, 8)
-    await tx.objectStore('profiles').put(profile)
+    writes.add(tx.objectStore('profiles').put(profile))
+    await writes.done()
     return { round, state, profile, finished, credited }
   })
   if (result.finished) await pruneIfNeeded(result.profile)
@@ -164,10 +187,12 @@ export async function placeBet<O, S, A>(
 /** Speichert eine Aktion und zeigt erst danach ihr Ergebnis */
 export async function actOnRound<O, S, A>(engine: GameEngine<O, S, A>, roundId: number, action: A, now = Date.now()): Promise<RoundResult<S>> {
   const result = await writeTx(async (tx) => {
+    const writes = new Writes()
     const round = need(await tx.objectStore('rounds').get(roundId), 'Die Runde')
     if (round.status !== 'open') throw new PlayError('rule', 'Diese Runde ist bereits beendet.')
-    const profile = need(await tx.objectStore('profiles').get(round.profileId), 'Das Profil')
-    const seed = need(await tx.objectStore('seeds').get(round.seedId), 'Das Seed-Paar')
+    const [savedProfile, savedSeed] = await Promise.all([tx.objectStore('profiles').get(round.profileId), tx.objectStore('seeds').get(round.seedId)])
+    const profile = need(savedProfile, 'Das Profil')
+    const seed = need(savedSeed, 'Das Seed-Paar')
     const { state, stream } = replay(engine, round, seed)
     const extra = engine.extraStake(state, action)
     if (extra > profile.balance) throw new PlayError('balance', 'Dein Guthaben reicht dafür nicht.')
@@ -179,14 +204,15 @@ export async function actOnRound<O, S, A>(engine: GameEngine<O, S, A>, roundId: 
       throw error
     }
     if (extra > 0) {
-      await book(tx, profile, 'stake', -extra, now, round)
+      book(tx, writes, profile, 'stake', -extra, now, round)
       round.stake += extra
     }
     round.actions = [...round.actions, action]
     const finished = engine.isFinished(next)
-    const credited = finished ? await finish(tx, engine, profile, round, next, now) : 0
-    await tx.objectStore('rounds').put(round)
-    await tx.objectStore('profiles').put(profile)
+    const credited = finished ? await finish(tx, writes, engine, profile, round, next, now) : 0
+    writes.add(tx.objectStore('rounds').put(round))
+    writes.add(tx.objectStore('profiles').put(profile))
+    await writes.done()
     return { round, state: next, profile, finished, credited }
   })
   if (result.finished) await pruneIfNeeded(result.profile)
@@ -253,9 +279,11 @@ export async function createProfile(nameInput: string, avatar: number, now = Dat
       id: randomHex(16), name, avatar, balance: 0, prunedSum: 0, doneRounds: 0, createdAt: now,
       settings: { ...DEFAULT_SETTINGS }, favorites: [], recent: [],
     }
-    await tx.objectStore('seeds').add(newSeedPair(profile.id, randomHex(8), now))
-    await book(tx, profile, 'start', BRAND.startBalance, now)
-    await tx.objectStore('profiles').put(profile)
+    const writes = new Writes()
+    writes.add(tx.objectStore('seeds').add(newSeedPair(profile.id, randomHex(8), now)))
+    book(tx, writes, profile, 'start', BRAND.startBalance, now)
+    writes.add(tx.objectStore('profiles').put(profile))
+    await writes.done()
     return profile
   })
 }
@@ -305,8 +333,10 @@ export async function topUp(profileId: string, amount: number, now = Date.now())
   if (!Number.isSafeInteger(amount) || amount < LIMITS.minTopUp) throw new PlayError('rule', 'Der kleinste Betrag ist 1,00 KLG.')
   return writeTx(async (tx) => {
     const profile = need(await tx.objectStore('profiles').get(profileId), 'Das Profil')
-    const credited = await book(tx, profile, 'topup', amount, now)
-    await tx.objectStore('profiles').put(profile)
+    const writes = new Writes()
+    const credited = book(tx, writes, profile, 'topup', amount, now)
+    writes.add(tx.objectStore('profiles').put(profile))
+    await writes.done()
     return { profile, credited }
   })
 }
@@ -314,8 +344,10 @@ export async function topUp(profileId: string, amount: number, now = Date.now())
 export async function resetBalance(profileId: string, now = Date.now()): Promise<Profile> {
   return writeTx(async (tx) => {
     const profile = need(await tx.objectStore('profiles').get(profileId), 'Das Profil')
-    await book(tx, profile, 'reset', BRAND.startBalance - profile.balance, now)
-    await tx.objectStore('profiles').put(profile)
+    const writes = new Writes()
+    book(tx, writes, profile, 'reset', BRAND.startBalance - profile.balance, now)
+    writes.add(tx.objectStore('profiles').put(profile))
+    await writes.done()
     return profile
   })
 }

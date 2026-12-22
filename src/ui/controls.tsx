@@ -49,7 +49,7 @@ export function DecimalField({ label, value, onChange, min, max, unit, digits = 
           onChange={(e) => {
             setText(e.target.value)
             const parsed = parseDecimal(e.target.value, digits)
-            if (parsed !== null && parsed >= min && parsed <= max) onChange(parsed)
+            if (parsed !== null) onChange(clamp(parsed, min, max))
           }}
           onBlur={(e) => commit(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
