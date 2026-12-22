@@ -58,7 +58,11 @@ async function page(name, ...args) {
   await execute(`${PAGE.replace(/^\/\/.*\n/, 'if (!window.pruefung) { ')} }
     window.antwort = null
     Promise.resolve().then(() => window.pruefung[arguments[0]](...arguments[1])).then((v) => { window.antwort = { v } }, (e) => { window.antwort = { e: String(e) } })`, name, args)
-  const answer = await waitFor(() => execute('return window.antwort'), 400_000, name)
+  const answer = await waitFor(async () => {
+    const [ready, value] = await execute('return [Boolean(window.pruefung), window.antwort]')
+    if (!ready) throw new Error(`${name}: Die Seite wurde neu geladen (${await execute('return location.href')})`)
+    return value
+  }, 240_000, name)
   if (answer.e) throw new Error(answer.e)
   return answer.v
 }
@@ -96,11 +100,19 @@ const step = async (name, job) => {
 session = (await wd('POST', '/session', { capabilities: { alwaysMatch: {
   platformName: 'iOS', browserName: 'Safari', 'appium:automationName': 'XCUITest', 'appium:udid': phone.udid, 'appium:platformVersion': phone.version,
   'appium:wdaLaunchTimeout': 900_000, 'appium:wdaConnectionTimeout': 900_000, 'appium:newCommandTimeout': 900, 'appium:webviewConnectTimeout': 60_000,
-  'appium:includeSafariInWebviews': true, 'appium:additionalWebviewBundleIds': ['*'], 'appium:safariInitialUrl': URL_APP, 'appium:language': 'en', 'appium:locale': 'en_US',
+  'appium:includeSafariInWebviews': true, 'appium:additionalWebviewBundleIds': ['*'], 'appium:language': 'en', 'appium:locale': 'en_US',
 } } }, 1_500_000)).sessionId
 
-await step('Safari', async () => {
+/** Öffnet die App und wartet, bis sie steht und nicht mehr nachlädt */
+const open = async () => {
   await wd('POST', '/url', { url: URL_APP })
+  await waitFor(() => execute("return document.readyState === 'complete' && Boolean(document.querySelector('.kopf, #profil-name'))"), 60_000, 'App')
+  await sleep(6000)
+}
+
+await step('Safari', async () => {
+  await open()
+  await shot('safari-start')
   note('browser', await page('start', 'Simulator'))
   note('Safari bereit', await page('offlineReady'))
   await speed('Safari')
@@ -108,7 +120,7 @@ await step('Safari', async () => {
 })
 
 await step('Installieren', async () => {
-  await wd('POST', '/url', { url: URL_APP })
+  await open()
   await context('NATIVE_APP')
   await source('safari-leiste')
   await shot('safari-leiste')
@@ -136,9 +148,14 @@ const openIcon = async () => {
   await execute('mobile: pressButton', { name: 'home' })
   await sleep(1500)
   await execute('mobile: activateApp', { bundleId: 'com.apple.springboard' })
+  const icon = "type == 'XCUIElementTypeIcon' AND label ==[c] 'rasieren' AND visible == 1"
+  // Neue Symbole landen auf der nächsten Seite
+  for (let i = 0; i < 3 && (await find(icon)).length === 0; i++) {
+    await execute('mobile: swipe', { direction: 'left' })
+    await sleep(1200)
+  }
   await shot('home')
-  await source('home')
-  await tap("type == 'XCUIElementTypeIcon' AND label ==[c] 'rasieren' AND visible == 1", 'App-Symbol')
+  await tap(icon, 'App-Symbol')
   await sleep(6000)
 }
 const webview = async () => {
