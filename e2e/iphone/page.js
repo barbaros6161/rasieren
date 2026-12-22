@@ -28,9 +28,20 @@
     input.dispatchEvent(new Event('input', { bubbles: true }))
     input.blur()
   }
+  const slow = []
+  const state = () => ({ hash: location.hash, verborgen: document.hidden, zustand: document.readyState, text: document.body.innerText.replace(/\s+/g, ' ').slice(0, 160) })
+  addEventListener('hashchange', () => { changed = performance.now() })
+  let changed = 0
   const go = async (path, ready) => {
+    const from = performance.now()
     location.hash = path
-    await until(() => document.querySelector(ready), 15000, path)
+    let early = null
+    await until(() => {
+      if (!early && performance.now() - from > 1500) early = state()
+      return document.querySelector(ready)
+    }, 15000, path).catch((e) => { throw new Error(`${e.message} ${JSON.stringify({ ...state(), hashchange: Math.round(changed - from), frueh: early })}`) })
+    const ms = Math.round(performance.now() - from)
+    if (ms > 1500) slow.push({ path, ms, hashchange: Math.round(changed - from), frueh: early })
     await sleep(250)
   }
   const press = async (test) => {
@@ -148,17 +159,31 @@
       const auto = await until(exitSwitch, 10000, 'Schalter')
       if (auto?.getAttribute('aria-checked') === 'true' && visible(auto)) { auto.click(); await sleep(200) }
       const phase = () => document.querySelector('.crash').dataset.phase
+      const bet = () => { if (visible(main()) && /^Setzen/.test(main().textContent)) main().click() }
       // Nur Runden zählen, die während der ganzen Messung steigen
       for (let i = 0; i < 8; i++) {
-        await until(() => phase() === 'betting', 90000, 'Einsatzphase')
-        if (visible(main()) && /Setzen/.test(main().textContent)) main().click()
-        await until(() => phase() === 'running', 12000, 'Anstieg')
+        // Erst das Ende einer laufenden Runde abwarten, dann setzen. Ohne Bots startet das die Runde sofort.
+        await until(() => phase() !== 'running', 90000, 'Ende der Runde')
+        await until(() => { bet(); return phase() === 'running' }, 20000, 'Anstieg')
         await sleep(600)
         const result = await frames(3000)
         if (phase() === 'running') return { ...result, runde: i + 1 }
       }
       return { fps: null }
     },
+    async bots(on) {
+      await go('/einstellungen', 'h1')
+      const s = await until(() => q('[role=switch]').find((e) => /Bots bei Crash/.test(e.textContent)), 10000, 'Bots')
+      if ((s.getAttribute('aria-checked') === 'true') !== on) s.click()
+      await sleep(300)
+    },
+    /** Zeichenflächen ohne Durchsicht anlegen, nur für den Vergleich */
+    opaque(on) {
+      const proto = HTMLCanvasElement.prototype
+      proto.echt ??= proto.getContext
+      proto.getContext = on ? function (kind) { return proto.echt.call(this, kind, { alpha: false }) } : proto.echt
+    },
+    slow: () => slow,
     done,
   }
   return true

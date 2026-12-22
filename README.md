@@ -7,7 +7,7 @@ Ein privates Casino mit Spielgeld für Handy und PC. 17 Spiele und 3 Slots, alle
 ## Auf dem iPhone installieren
 
 1. Öffne die Adresse der App in Safari.
-2. Tippe auf „Teilen“ und dann „Zu Home-Bildschirm hinzufügen“. Ab iOS 26 muss dabei „Als Web-App öffnen“ eingeschaltet bleiben.
+2. Tippe auf „Teilen“ und dann „Zu Home-Bildschirm hinzufügen“. Ab iOS 26 steckt „Teilen“ hinter „•••“ unten rechts, und es muss „Als Web-App öffnen“ eingeschaltet bleiben.
 3. Starte die App einmal mit Internet vom Home-Bildschirm und warte auf „Offline bereit“. Danach läuft sie auch im Flugmodus.
 
 Spiel nur in der installierten App: Safari und die App speichern getrennt. Wenn du die App löschst, sind die Spielstände weg. Sichere sie vorher unter Einstellungen → „Spielstand sichern“.

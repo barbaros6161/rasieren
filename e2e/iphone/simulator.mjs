@@ -89,20 +89,30 @@ async function speed(key) {
 
 /** Woran liegt die Bildrate? Jede Variante schaltet einen Verdächtigen ab. */
 const compare = async () => {
-  const stage = '.buehne{background:none!important;box-shadow:none!important}.buehne::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;will-change:transform;background:radial-gradient(120% 90% at 50% 0%,#1a222b 0%,#11161c 62%,#0e1318 100%)}'
-  const text = '.crash-zahl{text-shadow:none!important;will-change:transform}.crash-status{text-shadow:none!important}'
-  for (const [name, css, ratio] of [
-    ['nur Zeichenfläche', 'body *{visibility:hidden!important}.buehne canvas{visibility:visible!important}', 3],
-    ['ohne Zeichenfläche', '.buehne canvas{visibility:hidden!important}', 3],
-    ['Zeichenfläche 2-fach', '', 2],
-    ['Verlauf auf eigener Ebene', stage, 3],
-    ['Zahl ohne Schatten', text, 3],
-    ['alles zusammen', stage + text, 2],
-    ['unverändert', '', 3],
+  const layer = '.buehne{background:none!important;box-shadow:none!important}.buehne::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;will-change:transform;background:radial-gradient(120% 90% at 50% 0%,#1a222b 0%,#11161c 62%,#0e1318 100%)}'
+  const round = '.buehne{overflow:visible!important;border-radius:0!important;isolation:auto!important}'
+  const cut = '*,*::before,*::after{clip-path:none!important}'
+  const bars = '.kopf,.tabs,.haupt{position:static!important}'
+  const text = '.crash-zahl,.crash-status{text-shadow:none!important}.haupt{background:var(--grund)!important}'
+  await page('bots', false)
+  for (const [name, css, ratio, opaque] of [
+    ['unverändert', '', 3, false],
+    ['3-fach undurchsichtig', '', 3, true],
+    ['2-fach', '', 2, false],
+    ['2-fach undurchsichtig', '', 2, true],
+    ['2-fach ohne Rundung', round, 2, false],
+    ['2-fach ohne clip-path', cut, 2, false],
+    ['2-fach ohne feste Leisten', bars, 2, false],
+    ['2-fach Verlauf eigene Ebene', layer, 2, false],
+    ['2-fach ohne Schatten', text, 2, false],
+    ['2-fach alles', layer + round + cut + bars + text, 2, true],
   ]) {
     await page('css', css, ratio)
-    note(`Vergleich ${name}`, { plinko: await page('plinko'), crash: await page('crash') })
+    await page('opaque', opaque)
+    const short = ({ fps, p95, nurFallen }) => [fps, p95, nurFallen]
+    note(`Vergleich ${name}`, { plinko: await page('plinko').then(short, (e) => e.message), crash: await page('crash').then(short, (e) => e.message) })
   }
+  note('langsame Wechsel', await page('slow'))
 }
 
 let failed = false
@@ -125,8 +135,10 @@ session = (await wd('POST', '/session', { capabilities: { alwaysMatch: {
   ...(existsSync(WDA) ? { 'appium:usePreinstalledWDA': true, 'appium:prebuiltWDAPath': WDA } : {}),
 } } }, 1_500_000)).sessionId
 
+const toWeb = async () => context(await waitFor(async () => (await wd('GET', '/contexts')).find((c) => c.startsWith('WEBVIEW')), 60_000, 'Webansicht'))
 /** Öffnet die App und wartet, bis sie steht und nicht mehr nachlädt */
 const open = async () => {
+  await toWeb()
   await wd('POST', '/url', { url: URL_APP })
   await waitFor(() => execute("return document.readyState === 'complete' && Boolean(document.querySelector('.kopf, #profil-name'))"), 60_000, 'App')
   await sleep(6000)
@@ -140,10 +152,9 @@ await step('Safari', async () => {
   // Safaris Hinweisblase liegt sonst durchscheinend über der App und bremst jedes Bild
   await context('NATIVE_APP')
   if ((await find("name == 'TipView'")).length > 0) await tap("label == 'Close' AND visible == 1", 'Hinweisblase')
-  const web = await waitFor(async () => (await wd('GET', '/contexts')).find((c) => c.startsWith('WEBVIEW')), 60_000, 'Webansicht')
-  await context(web)
+  await toWeb()
   await speed('Safari')
-  if (process.env.VERGLEICH) await compare()
+  note('Safari langsame Wechsel', await page('slow'))
   await shot('safari')
 })
 
@@ -216,9 +227,12 @@ await step('Installierte App ohne Netz', async () => {
   await webview()
   note('Neustart ohne Netz', await execute("return { profil: document.querySelector('.kopf')?.innerText, neu: performance.now() < 60000, standalone: navigator.standalone === true, netz: null }"))
   await playAll('Ohne Netz')
+  note('Installiert langsame Wechsel', await page('slow'))
   await context('NATIVE_APP')
   await shot('app-offline-ende')
 })
+
+if (process.env.VERGLEICH) await step('Vergleich', async () => { await webview(); await compare() })
 
 note('fertig', !failed)
 await wd('DELETE', '', undefined).catch(() => undefined)

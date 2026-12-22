@@ -25,7 +25,7 @@ function InstallHint() {
   if (closed || !isIos() || isInstalled()) return null
   return (
     <div className="hinweisleiste">
-      <p>Tippe auf „Teilen“ und dann „Zu Home-Bildschirm hinzufügen“. Spiel danach nur in der installierten App, denn Safari speichert getrennt.</p>
+      <p>Tippe auf „Teilen“ (ab iOS 26 zuerst auf „•••“) und dann „Zu Home-Bildschirm hinzufügen“. Spiel danach nur in der installierten App, denn Safari speichert getrennt.</p>
       <button type="button" className="symbolknopf" aria-label="Hinweis schließen" onClick={() => { sessionStorage.setItem('installhinweis', 'zu'); setClosed(true) }}><Icon name="close" size={20} /></button>
     </div>
   )

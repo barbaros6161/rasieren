@@ -41,11 +41,11 @@ details[open] > summary::before { rotate: 45deg; }
 .kachel > a:focus-visible { outline-offset: -3px; }
 .kachel-bild { display: grid; place-items: center; aspect-ratio: 4 / 3; }
 .kachel-bild svg { width: 100%; height: 100%; transition: transform var(--mittel) var(--aus); }
-.kachel-text { display: grid; padding: 4px 40px 11px 12px; }
+.kachel-text { display: grid; padding: 4px 36px 11px 11px; }
 .kachel-text b { font-size: 19px; }
 .kachel-text .leise { font-size: 12px; }
 .einzeilig { white-space: nowrap; }
-.kachel .symbolknopf { position: absolute; right: 0; bottom: 5px; }
+.kachel .symbolknopf { position: absolute; right: -5px; bottom: 5px; }
 @media (hover: hover) {
   .kachel > a:hover .kachel-bild svg { transform: scale(1.045); }
   .kachel .symbolknopf:hover { background: none; }
@@ -53,7 +53,8 @@ details[open] > summary::before { rotate: 45deg; }
 .kachel-reihe { margin-inline: calc(-1 * var(--links)) calc(-1 * var(--rechts)); padding-inline: var(--links) var(--rechts); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--links); }
 .kachel-reihe::-webkit-scrollbar { display: none; }
 .kachel-reihe .kacheln { display: flex; width: max-content; }
-.kachel-reihe .kachel { width: 138px; scroll-snap-align: start; }
+/* Breit genug für „RTP 98,98–99,00 %“ neben dem Stern */
+.kachel-reihe .kachel { width: 164px; scroll-snap-align: start; }
 @media (min-width: 1024px) {
   .kacheln { grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 14px; }
   .kachel-reihe { margin: 0; padding: 0; }
