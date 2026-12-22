@@ -23,7 +23,7 @@ details[open] > summary::before { rotate: 45deg; }
 .angaben dd { text-align: right; overflow-wrap: anywhere; font-weight: 550; }
 
 /* ---------- Lobby ---------- */
-.lobby { display: grid; gap: 26px; }
+.lobby { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
 .lobby section > h2 { margin-bottom: 10px; }
 .lobby .hinweisleiste { margin-bottom: 0; }
 .suche { color: var(--text-leise); }
@@ -117,11 +117,13 @@ details[open] > summary::before { rotate: 45deg; }
 .diagramm-hinweis span { color: var(--text-leise); }
 .diagramm-leer { min-height: 120px; display: grid; place-items: center; text-align: center; }
 .diagramm-tabelle { max-height: 260px; overflow-y: auto; }
-.kennzahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--linie); border-radius: 6px; overflow: hidden; }
+.kennzahlen { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--linie); border-radius: 6px; overflow: hidden; }
 .kennzahlen > div { background: var(--flaeche); padding: 12px 14px; }
 .kennzahlen dt { font-size: 13px; color: var(--text-leise); }
 .kennzahlen dd:nth-of-type(1) { font-size: 19px; font-weight: 650; }
 .tabelle.breit { min-width: 860px; }
+.tabelle.breit :is(th, td):first-child { position: sticky; left: 0; background: var(--flaeche); padding-left: 0; }
+@media (min-width: 700px) { .kennzahlen { grid-template-columns: repeat(4, 1fr); } }
 
 /* ---------- Fairness ---------- */
 .seed-liste { display: grid; gap: 2px; margin: 10px 0 16px; font-size: 14px; }

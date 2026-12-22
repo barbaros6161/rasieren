@@ -100,7 +100,7 @@ ul, ol { list-style: none; padding: 0; }
 .seitenleiste { display: none; }
 
 @media (min-width: 1024px) {
-  .app { display: grid; grid-template-columns: 224px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .app { display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .kopf { grid-column: 1 / -1; padding-inline: 24px; }
   .tabs { display: none; }
   .seitenleiste {
@@ -124,7 +124,7 @@ ul, ol { list-style: none; padding: 0; }
 .knopf {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; padding: 0 16px; border-radius: 4px;
-  background: var(--karte); box-shadow: var(--kante); font-weight: 600; color: var(--text);
+  background: var(--karte); box-shadow: var(--kante); font-weight: 600; color: var(--text); text-decoration: none;
   transition: background-color var(--kurz), transform var(--kurz) var(--aus), opacity var(--kurz);
 }
 .knopf:active:not(:disabled) { transform: scale(0.975); }
@@ -195,6 +195,7 @@ dialog.blatt[open]::backdrop { animation: einblenden var(--mittel) ease-out; }
 }
 
 .meldungen { position: fixed; z-index: 60; top: calc(var(--kopf) + var(--oben) + 8px); left: 0; right: 0; display: grid; justify-items: center; gap: 8px; pointer-events: none; padding: 0 16px; }
+@media (min-width: 1024px) { .meldungen { top: auto; bottom: 20px; justify-items: end; padding: 0 24px; } }
 .meldung { background: var(--karte-hell); box-shadow: var(--kante), 0 8px 24px rgb(0 0 0 / 0.45); border-radius: 4px; padding: 10px 14px; font-weight: 550; max-width: 440px; animation: meldung-an var(--mittel) var(--aus); }
 .meldung.error { box-shadow: inset 3px 0 0 var(--verlust), 0 8px 24px rgb(0 0 0 / 0.45); }
 .meldung.win { box-shadow: inset 3px 0 0 var(--gewinn), 0 8px 24px rgb(0 0 0 / 0.45); }
@@ -210,7 +211,7 @@ dialog.blatt[open]::backdrop { animation: einblenden var(--mittel) ease-out; }
 .tabelle th { text-align: left; font-weight: 550; color: var(--text-leise); font-size: 13px; }
 .tabelle th, .tabelle td { padding: 7px 8px; border-bottom: 1px solid var(--linie); }
 .tabelle th:not(:first-child), .tabelle td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
-.rollbar { overflow-x: auto; margin-inline: -20px; padding-inline: 20px; }
+.rollbar { overflow-x: auto; }
 
 /* ---------- Spielrahmen ---------- */
 .spiel { display: grid; gap: 10px; }

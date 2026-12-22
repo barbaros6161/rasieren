@@ -79,7 +79,7 @@ export function describeOptions(id: GameId, options: unknown): Line[] {
 export function describeState(id: GameId, state: unknown): Line[] {
   switch (id) {
     case 'dice': return [['Gezogen', toInput((state as DiceState).roll)]]
-    case 'limbo': return [['Ergebnis', TWO((state as LimboState).result)]]
+    case 'limbo': return [['Gezogen', TWO((state as LimboState).result)]]
     case 'mines': {
       const s = state as MinesState
       const list = (l: readonly number[]): string => (l.length ? l.map((i) => i + 1).join(', ') : 'keine')

@@ -124,6 +124,7 @@ test('Export, Löschen und Import stellen ein Profil vollständig wieder her', a
   const after = await read()
   for (const t of Object.keys(before)) expect(after[t], t).toEqual(before[t])
   await page.getByRole('button', { name: /^Übertrag/ }).first().click()
+  await expect(page.locator('.lobby')).toBeVisible()
   await go(page, '/spiel/mines')
   await expect(main(page)).not.toHaveText('Setzen')
   await checkBooks(page)

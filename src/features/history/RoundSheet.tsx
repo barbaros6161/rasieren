@@ -13,7 +13,7 @@ const when = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 
 
 export const Lines = ({ lines }: { lines: Line[] }) => (
   <dl className="angaben">
-    {lines.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="num">{value}</dd></div>)}
+    {lines.map(([label, value], i) => <div key={i}><dt>{label}</dt><dd className="num">{value}</dd></div>)}
   </dl>
 )
 
@@ -43,7 +43,7 @@ export function RoundSheet({ roundId, onClose }: { roundId: number; onClose: () 
           ...(open ? [['Stand', 'Läuft noch'] as Line] : [
             ['Multiplikator', formatMult(round.multiplier)] as Line,
             ['Auszahlung', `${formatAmount(round.payout)} KLG`] as Line,
-            ['Ergebnis', `${formatSigned(net)} KLG`] as Line,
+            ['Netto', `${formatSigned(net)} KLG`] as Line,
           ]),
           ...describeOptions(round.gameId, round.options),
           // Bei offenen Runden würde die Neuberechnung verdeckte Felder verraten
