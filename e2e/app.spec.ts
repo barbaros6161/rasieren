@@ -130,8 +130,10 @@ test('Export, Löschen und Import stellen ein Profil vollständig wieder her', a
   await checkBooks(page)
 })
 
-test('1.000 Auto-Bet-Runden im Turbo laufen ohne Hänger und Buchungsfehler', async ({ page }) => {
-  test.setTimeout(400_000)
+test('1.000 Auto-Bet-Runden im Turbo laufen ohne Hänger und Buchungsfehler', async ({ page, browserName }) => {
+  // WebKit unter Windows braucht je Datenbankanfrage einen Zeitgeber-Takt (15 ms), dort dauert der Lauf Minuten
+  const slow = browserName === 'webkit' && process.platform === 'win32'
+  test.setTimeout(slow ? 1_200_000 : 400_000)
   await start(page)
   await topUp(page, '1000000')
   await setTurbo(page)
@@ -141,7 +143,7 @@ test('1.000 Auto-Bet-Runden im Turbo laufen ohne Hänger und Buchungsfehler', as
   await page.getByLabel('Anzahl der Runden').blur()
   await main(page).click()
   await expect(main(page)).toContainText('Serie stoppen')
-  await expect(page.locator('.auto-stand')).toContainText('1000 Runden', { timeout: 380_000 })
+  await expect(page.locator('.auto-stand')).toContainText('1000 Runden', { timeout: slow ? 1_100_000 : 380_000 })
   await expect(main(page)).toContainText('Serie starten')
   const rounds = await table<RoundRow>(page, 'rounds')
   const ledger = await table<LedgerRow>(page, 'ledger')

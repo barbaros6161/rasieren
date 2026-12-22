@@ -1,0 +1,118 @@
+/* Alle Maße hängen an der Spielfläche (Container), damit der Tisch am Handy und am PC voll genutzt wird */
+.bj { min-height: 352px; container-type: size; background: radial-gradient(120% 90% at 50% 0%, #1d3936 0%, #13211f 60%, #0e1716 100%); }
+@media (max-height: 500px) { .bj { min-height: 286px; } }
+.bj-tisch {
+  --k-dealer: min(17cqw, 16.5cqh);
+  --k-platz: min(24cqw, 24cqh);
+  --k-klein: min(8cqw, 8cqh);
+  --kante-l: 35.5%; --kante-r: 29%;
+  position: relative; isolation: isolate; height: 100cqh; padding: 2.8cqh 14px; display: grid; grid-template-rows: auto minmax(40px, 0.8fr) auto; justify-items: center;
+}
+.bj-tisch.viele { --kante-l: 49%; --kante-r: 43%; --k-dealer: min(14.5cqw, 14cqh); --k-platz: min(19cqw, 17.2cqh); grid-template-rows: auto minmax(38px, 1fr) auto auto; padding-bottom: 8px; }
+/* Schräge Schnittkante trennt Dealer und Spieler */
+.bj-tisch::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, #27474a, #1b3336); clip-path: polygon(0 0, 100% 0, 100% var(--kante-r), 0 var(--kante-l)); }
+.bj-tisch::after { content: ''; position: absolute; inset: 0; z-index: -1; background: #6d8f95; opacity: 0.5; clip-path: polygon(0 var(--kante-l), 100% var(--kante-r), 100% calc(var(--kante-r) + 1px), 0 calc(var(--kante-l) + 1px)); }
+
+/* ---------- Karten ---------- */
+.bj-faecher {
+  --schritt: min(var(--kw) * 0.56, (var(--breite) - var(--kw)) / max(var(--n) - 1, 1));
+  position: relative; display: block; height: calc(var(--kw) * 1.4); width: calc(var(--kw) + (var(--n) - 1) * var(--schritt));
+}
+.bj-karte { position: absolute; left: 50%; top: 0; margin-left: calc(var(--kw) / -2); transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * var(--schritt))); transition: transform 200ms var(--aus); }
+.bj-karte .spielkarte { display: block; }
+.bj-karte.dreht .spielkarte { animation: bj-dreht 220ms ease-out; }
+@keyframes bj-dreht { from { transform: rotateY(88deg) scale(1.04); } }
+.bj-leer { position: absolute; inset: 0; border-radius: calc(var(--kw) * 0.09); border: 1.5px dashed rgb(190 220 220 / 0.32); }
+
+/* ---------- Dealer ---------- */
+.bj-dealer { --kw: var(--k-dealer); --breite: calc(100cqw - 172px); width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.bj-stand { display: grid; line-height: 1.1; align-self: start; padding-top: 2px; }
+.bj-stand span { font-size: 13px; font-weight: 600; color: #b3c6c8; }
+.bj-stand b { font: 700 clamp(25px, 8cqh, 44px) / 1.1 'Barlow Condensed', sans-serif; min-height: 1.1em; }
+.bj-stand small { font-size: 12px; font-weight: 600; min-height: 1.1em; }
+.bj-schlitten { justify-self: end; align-self: start; width: clamp(46px, 12cqh, 84px); margin-right: -4px; }
+
+.bj-mitte { align-self: center; display: grid; gap: 1px; text-align: center; line-height: 1.2; }
+.bj-mitte b { font: 700 clamp(20px, 5.5cqh, 30px) / 1.15 'Barlow Condensed', sans-serif; }
+.bj-mitte span { font-size: 12.5px; color: #b3c6c8; }
+
+/* ---------- Großer Platz ---------- */
+.bj-platz { --kw: var(--k-platz); --breite: calc(100cqw - 36px); width: 100%; display: grid; justify-items: center; gap: 6px 8px; animation: bj-wechsel 200ms var(--aus); }
+@keyframes bj-wechsel { from { transform: translateY(8px) scale(0.97); opacity: 0; } }
+.bj-platz.geteilt { --kw: min(var(--k-platz), 17cqw); --breite: calc(50cqw - 26px); grid-template-columns: 1fr 1fr; }
+.bj-platz > p { grid-column: 1 / -1; font-size: 13.5px; color: #b3c6c8; }
+.bj-platz > p b { color: var(--text); font-weight: 650; }
+.bj-hand { display: grid; justify-items: center; }
+.bj-hand.wartet { filter: brightness(0.58); }
+/* Die Marke liegt halb auf den Karten */
+.bj-marke { position: relative; z-index: 1; margin-top: -13px; min-height: 28px; padding: 0 12px; display: flex; align-items: center; gap: 5px; white-space: nowrap; background: #0c1413; border-radius: 3px; clip-path: var(--schnitt-klein); font-size: 13.5px; font-weight: 650; }
+.bj-marke b { font: 700 21px / 1 'Barlow Condensed', sans-serif; color: var(--text); margin-right: 1px; }
+.bj-hand.aktiv .bj-marke { background: var(--akzent); color: var(--auf-akzent); }
+.bj-hand.aktiv .bj-marke b { color: inherit; }
+/* „Unentschieden“ passt neben einer zweiten Hand sonst nicht auf schmale Handys */
+@container (max-width: 399px) {
+  .bj-platz.geteilt .bj-marke { padding: 0 8px; }
+  .bj-platz.geteilt .bj-marke:not(.gewinn, .verlust) svg { display: none; }
+}
+
+/* ---------- Kleine Plätze ---------- */
+.bj-reihe { --kw: var(--k-klein); --breite: 13cqw; width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; margin-top: 10px; }
+.bj-klein { display: grid; justify-items: center; padding: 6px 2px 4px; border-radius: 4px; background: rgb(6 14 14 / 0.42); }
+.bj-klein.geteilt { --kw: calc(var(--k-klein) * 0.74); --breite: 7.2cqw; grid-template-columns: 1fr 1fr; }
+.bj-klein.geteilt .bj-faecher { margin-top: calc(var(--k-klein) * 0.364); }
+.bj-klein .ganz { grid-column: 1 / -1; }
+.bj-klein[aria-pressed='true'] { background: rgb(127 212 245 / 0.13); box-shadow: inset 0 0 0 1.5px var(--akzent); }
+.bj-klein:disabled { cursor: default; pointer-events: none; }
+.bj-stapel { min-width: 0; display: grid; justify-items: center; align-content: end; }
+.bj-stapel > b { font: 700 17px / 1.2 'Barlow Condensed', sans-serif; margin-top: 3px; min-height: 1.2em; }
+.bj-klein small { display: flex; align-items: center; gap: 2px; min-height: 16px; font: 600 12px / 1.2 'Barlow Condensed', sans-serif; color: #b3c6c8; white-space: nowrap; }
+.bj-klein small.gewinn { color: var(--gewinn); }
+.bj-klein small.verlust { color: var(--verlust); }
+
+/* Oft reicht die Breite nur für das Wort oder nur für das Zeichen. Der große Platz zeigt immer beides. */
+.bj-klein.geteilt small svg { display: none; }
+@container (max-width: 599px) {
+  .bj-klein small svg, .bj-klein.geteilt small:not(.ganz) span { display: none; }
+  .bj-klein.geteilt small svg { display: block; }
+}
+
+/* ---------- Bedienung ---------- */
+/* Erst den Platz wählen, dann seinen Einsatz: das Einsatzfeld rückt hinter die Auswahl */
+.spiel-blackjack .feld { order: 1; }
+.spiel-blackjack .haupt { order: 2; }
+.bj-wahl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 44px; gap: 5px; }
+.bj-wahlplatz { min-height: 46px; display: grid; place-content: center; justify-items: center; line-height: 1.1; border-radius: 4px; background: var(--karte); }
+.bj-wahlplatz b { font: 600 14.5px / 1.15 'Barlow Condensed', sans-serif; }
+.bj-wahlplatz small { font: 600 13px / 1.1 'Barlow Condensed', sans-serif; color: var(--text-leise); }
+.bj-wahlplatz[aria-pressed='true'] { background: rgb(127 212 245 / 0.13); box-shadow: inset 0 0 0 1.5px var(--akzent); }
+.bj-wahlplatz[aria-pressed='true'] small { color: var(--text); }
+.bj-wahlplatz.frei { color: var(--akzent); }
+span.bj-wahlplatz { opacity: 0.4; }
+.bj-entfernen { display: grid; place-items: center; color: var(--text-leise); border-radius: 4px; }
+.bj-wahl button:disabled { opacity: 0.45; }
+
+.bj-aktionen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bj-aktionen .knopf, .bj-versichern { position: relative; min-height: 52px; padding: 0 6px; display: grid; place-content: center; justify-items: center; gap: 0; line-height: 1.2; font-size: 16px; }
+.bj-versichern { width: 100%; }
+.bj-aktionen small, .bj-versichern small { font-size: 12px; font-weight: 550; opacity: 0.85; }
+.bj-tasten { display: none; order: 3; font-size: 12px; white-space: nowrap; }
+@media (min-width: 1024px) and (hover: hover) {
+  /* Der Verlauf unter dem Hauptknopf ragt nach unten über seinen Platz hinaus */
+  .bj-tasten { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 8px; }
+  .bj-aktionen { grid-template-columns: 1fr 1.3fr 1fr; }
+}
+@media (hover: hover) {
+  .bj-klein:hover:not(:disabled) { background: rgb(127 212 245 / 0.1); }
+  .bj-wahl button:hover:not(:disabled) { background: var(--karte-hell); }
+}
+
+/* ---------- Basisstrategie im Info-Fenster ---------- */
+.bj-strategie { width: 100%; border-collapse: separate; border-spacing: 2px; table-layout: fixed; font-size: 13px; text-align: center; }
+.bj-strategie th { font-weight: 600; color: var(--text-leise); padding: 0; height: 24px; white-space: nowrap; }
+.bj-strategie tbody + tbody tr:first-child th { height: 38px; vertical-align: bottom; }
+.bj-strategie th:first-child { width: 48px; text-align: left; }
+.bj-strategie th[scope='row'] { color: var(--text); }
+.bj-strategie td { height: 25px; padding: 0; border-radius: 2px; font-weight: 650; background: var(--karte-hell); }
+.bj-strategie .zug-H { background: #4a5764; }
+.bj-strategie .zug-V, .bj-strategie .zug-W { background: var(--akzent); color: var(--auf-akzent); }
+.bj-strategie .zug-T { background: #1f5c49; }

@@ -33,10 +33,17 @@ function applyVolumes(): void {
   music!.gain.setTargetAtTime(volumes.music * 0.35, ctx.currentTime, 0.2)
 }
 
+/** Im Hintergrund bleibt es still, auch am PC */
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) void ctx?.suspend()
+    else if (ctx) unlockAudio()
+  })
+
 /** iOS erlaubt Ton erst nach der ersten Berührung */
 export function unlockAudio(): void {
   const audio = setup()
-  if (audio && audio.state !== 'running') void audio.resume().then(() => wantedTheme && startMusic(wantedTheme))
+  if (audio && audio.state !== 'running') void audio.resume().then(() => wantedTheme && startMusic(wantedTheme), () => undefined)
 }
 
 export function setVolumes(next: { effects: number; music: number }): void {
