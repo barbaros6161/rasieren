@@ -156,6 +156,9 @@ await step('Installieren', async () => {
 })
 
 const openIcon = async () => {
+  // Die Fernsteuerung hängt an Safari. Hat iOS es im Hintergrund beendet, lehnt sie sonst jede Geste ab.
+  await execute('mobile: activateApp', { bundleId: 'com.apple.mobilesafari' })
+  await sleep(2000)
   await execute('mobile: pressButton', { name: 'home' })
   await sleep(1500)
   await execute('mobile: activateApp', { bundleId: 'com.apple.springboard' })
