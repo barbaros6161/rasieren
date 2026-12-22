@@ -1,0 +1,34 @@
+name: iPhone-Simulator
+
+on:
+  push:
+    branches: [iphone-simulator]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Werkzeug für den Simulator
+        run: |
+          sw_vers; xcodebuild -version; xcrun simctl list runtimes
+          npm install --global appium
+          appium driver install xcuitest
+      - name: Prüfung in Mobile Safari und als installierte App
+        run: node e2e/iphone/simulator.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone-simulator
+          path: iphone-ergebnis
