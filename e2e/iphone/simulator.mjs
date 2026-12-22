@@ -25,12 +25,12 @@ const run = (command, args) => spawn(command, args, { stdio: ['ignore', 'pipe', 
 const reachable = (url) => fetch(url).then((r) => r.ok, () => false)
 const waitFor = async (test, ms, what) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(500)) { const r = await test(); if (r) return r } throw new Error(`Zeit abgelaufen: ${what}`) }
 let server
-const online = async () => { server = run('npx', ['vite', 'preview', '--port', '4199', '--strictPort']); await waitFor(() => reachable(URL_APP), 30_000, 'Server') }
+const online = async () => { server = run('npx', ['vite', 'preview', '--port', '4199', '--strictPort']); await waitFor(() => reachable(URL_APP), 180_000, 'Server') }
 const offline = async () => { process.kill(-server.pid); await waitFor(async () => !(await reachable(URL_APP)), 15_000, 'Server aus') }
 await online()
 const appium = run('appium', ['--port', '4723', '--log-level', 'warn'])
 appium.stdout.on('data', (d) => writeFileSync(`${OUT}/appium.log`, d, { flag: 'a' }))
-await waitFor(() => reachable('http://127.0.0.1:4723/status'), 60_000, 'Appium')
+await waitFor(() => reachable('http://127.0.0.1:4723/status'), 180_000, 'Appium')
 
 // ---------- WebDriver ----------
 let session
