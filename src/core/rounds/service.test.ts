@@ -287,6 +287,27 @@ describe('Geldregel', () => {
       await checkBooks(id)
     })
 
+    it('lässt beim Aufräumen und Löschen die Einträge anderer Profile unberührt', async () => {
+      const [x, y] = [await fresh('X'), await fresh('Y')]
+      // Verschachtelt gespielt: In der Datenbank liegen die Einträge beider Profile durcheinander
+      for (let i = 0; i < 30; i++) {
+        await placeBet(x.id, diceEngine, { chance: 5000, direction: 'under' }, 100)
+        if (i % 4 === 0) await placeBet(y.id, diceEngine, { chance: 5000, direction: 'under' }, 100)
+        if (i % 7 === 0) await topUp(x.id, 100)
+      }
+      expect(await listRounds(x.id, {}, 100)).toHaveLength(20)
+      expect(await listLedger(x.id, 'topup', 100)).toHaveLength(5)
+      expect(await listRounds(y.id, {}, 100)).toHaveLength(8)
+      await checkBooks(x.id)
+      await checkBooks(y.id)
+      const before = [await listLedger(y.id, null, 100), await listRounds(y.id, {}, 100), await loadStats(y.id)]
+      await deleteProfile(x.id)
+      expect([await listLedger(y.id, null, 100), await listRounds(y.id, {}, 100), await loadStats(y.id)]).toEqual(before)
+      const database = await db()
+      for (const name of ['ledger', 'rounds', 'seeds'] as const) expect((await database.getAll(name)).every((e) => e.profileId === y.id), name).toBe(true)
+      expect((await loadStats(x.id)).days).toEqual([])
+    })
+
     it('meldet eine gebuchte Runde nicht als gescheitert, wenn nur das Aufräumen scheitert', async () => {
       const { id } = await fresh()
       for (let i = 0; i < 24; i++) await placeBet(id, diceEngine, { chance: 5000, direction: 'under' }, 100)

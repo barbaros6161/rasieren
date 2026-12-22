@@ -22,9 +22,13 @@ export const Rules = () => (
     <h3>Multiplikatoren von der Mitte nach außen</h3>
     {PLINKO_ROWS.map((rows) => (
       <div key={rows} className="rollbar">
-        <table className="tabelle">
-          <thead><tr><th>{rows} Reihen</th>{PLINKO_TABLE[rows].leicht.map((_, i) => <th key={i}>{i}</th>)}</tr></thead>
-          <tbody>{LEVELS.map((l) => <tr key={l}><td>{LEVEL_LABEL[l]}</td>{PLINKO_TABLE[rows][l].map((m, i) => <td key={i}>{formatMult(m * 100)}</td>)}</tr>)}</tbody>
+        <table className="tabelle eng">
+          <thead><tr><th scope="col">{rows} Reihen</th>{LEVELS.map((l) => <th key={l} scope="col">{LEVEL_LABEL[l]}</th>)}</tr></thead>
+          <tbody>
+            {PLINKO_TABLE[rows].leicht.map((_, i) => (
+              <tr key={i}><td>{i === 0 ? 'Mitte' : `Fach ${i}`}</td>{LEVELS.map((l) => <td key={l}>{formatMult(PLINKO_TABLE[rows][l][i]! * 100)}</td>)}</tr>
+            ))}
+          </tbody>
         </table>
       </div>
     ))}

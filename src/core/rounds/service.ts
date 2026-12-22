@@ -252,12 +252,10 @@ const prune = (profileId: string): Promise<void> =>
     const finished = (r: Round): number => r.finishedAt ?? r.time
     const gone = oldest.filter((r) => r.status === 'done').sort((x, y) => finished(x) - finished(y) || x.id! - y.id!).slice(0, left)
     const writes = new Writes()
-    const entries = await Promise.all(gone.map((r) => tx.objectStore('ledger').index('byRound').getAll(r.id!)))
-    for (const entry of entries.flat()) {
-      fresh.prunedSum += entry.amount
-      writes.add(tx.objectStore('ledger').delete(entry.id!))
-    }
-    for (const r of gone) writes.add(tx.objectStore('rounds').delete(r.id!))
+    const ids = new Set(gone.map((r) => r.id!))
+    const entries = (await tx.objectStore('ledger').index('byProfile').getAll(profileRange(profileId))).filter((e) => e.roundId !== undefined && ids.has(e.roundId))
+    for (const entry of entries) fresh.prunedSum += entry.amount
+    await Promise.all([removeIds(tx, writes, 'ledger', new Set(entries.map((e) => e.id!))), removeIds(tx, writes, 'rounds', ids)])
     fresh.doneRounds -= gone.length
     writes.add(tx.objectStore('profiles').put(fresh))
     await writes.done()
@@ -315,12 +313,35 @@ export async function updateProfile(profileId: string, change: Partial<Pick<Prof
 /** Entfernt ein Profil mit allen zugehörigen Daten innerhalb einer Transaktion */
 export async function removeProfileData(tx: WriteTx, profileId: string): Promise<void> {
   const writes = new Writes()
+  await Promise.all([
+    ...(['ledger', 'rounds', 'seeds'] as const).map(async (name) => removeIds(tx, writes, name, new Set(await tx.objectStore(name).index('byProfile').getAllKeys(profileRange(profileId))))),
+    ...(['dailyStats', 'streaks'] as const).map(async (name) => {
+      for (const key of await tx.objectStore(name).index('byProfile').getAllKeys(profileId)) writes.add((tx.objectStore(name) as { delete: (key: unknown) => Promise<void> }).delete(key))
+    }),
+  ])
   writes.add(tx.objectStore('profiles').delete(profileId))
-  for (const name of ['ledger', 'rounds', 'seeds'] as const)
-    for (const key of await tx.objectStore(name).index('byProfile').getAllKeys(profileRange(profileId))) writes.add(tx.objectStore(name).delete(key))
-  for (const key of await tx.objectStore('dailyStats').index('byProfile').getAllKeys(profileId)) writes.add(tx.objectStore('dailyStats').delete(key))
-  for (const key of await tx.objectStore('streaks').index('byProfile').getAllKeys(profileId)) writes.add(tx.objectStore('streaks').delete(key))
   await writes.done()
+}
+
+/** Löscht viele Einträge. Aufeinanderfolgende gehen als ein Bereich weg, einzeln dauern Tausende spürbar lang. */
+async function removeIds(tx: WriteTx, writes: Writes, name: 'ledger' | 'rounds' | 'seeds', ids: ReadonlySet<number>): Promise<void> {
+  if (ids.size === 0) return
+  const store = tx.objectStore(name)
+  let from: number | null = null
+  let to = 0
+  const flush = (): void => {
+    if (from !== null) writes.add(store.delete(IDBKeyRange.bound(from, to)))
+    from = null
+  }
+  // Fremde Einträge dazwischen beenden den Bereich
+  for (const id of await store.getAllKeys()) {
+    if (!ids.has(id)) flush()
+    else {
+      from ??= id
+      to = id
+    }
+  }
+  flush()
 }
 
 export const deleteProfile = (profileId: string): Promise<void> => writeTx((tx) => removeProfileData(tx, profileId))

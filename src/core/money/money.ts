@@ -1,4 +1,8 @@
 /** Beträge sind immer Ganzzahlen in Hundertsteln, Multiplikatoren in Zehntausendsteln. */
+const chanceDigits = new Intl.NumberFormat('de-DE', { maximumSignificantDigits: 3 })
+/** Chance von 0 bis 1 als Prozentangabe */
+export const formatChance = (p: number): string => `${chanceDigits.format(p * 100)} %`
+
 export const E4 = 10_000
 
 const amountFormat = new Intl.NumberFormat('de-DE', {

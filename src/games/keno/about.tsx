@@ -1,9 +1,9 @@
+import { useState } from 'react'
 import { LEVEL_LABEL } from '../../core/engine/levels.ts'
-import { formatMult } from '../../core/money/money.ts'
+import { binomial } from '../../core/engine/math.ts'
+import { formatChance, formatMult } from '../../core/money/money.ts'
+import { Slider } from '../../ui/controls.tsx'
 import { KENO_DRAWS, KENO_MAX_PICKS, KENO_NUMBERS, KENO_RISKS, KENO_TABLE } from './config.ts'
-
-/** Die erste Spalte bleibt beim seitlichen Rollen stehen */
-const FIXED = { position: 'sticky', left: 0, background: 'var(--flaeche)', boxShadow: 'inset 0 -1px 0 var(--linie)' } as const
 
 /** Angekreuzte Felder auf dem Schein im Kachelbild */
 const MARKED = [2, 5, 11, 12]
@@ -23,6 +23,32 @@ export const Art = () => (
   </svg>
 )
 
+/** Alle Auszahlungen zur gewählten Anzahl, die drei Risikostufen nebeneinander */
+function Payouts() {
+  const [picks, setPicks] = useState(5)
+  const chance = (hits: number): number => Number(binomial(picks, hits) * binomial(KENO_NUMBERS - picks, KENO_DRAWS - hits)) / Number(binomial(KENO_NUMBERS, KENO_DRAWS))
+  return (
+    <>
+      <h3>Auszahlungen</h3>
+      <Slider label="Gewählte Zahlen" min={1} max={KENO_MAX_PICKS} value={picks} hint={picks} onChange={setPicks} />
+      <div className="rollbar">
+        <table className="tabelle eng">
+          <thead><tr><th scope="col">Treffer</th>{KENO_RISKS.map((r) => <th key={r} scope="col">{LEVEL_LABEL[r]}</th>)}<th scope="col">Chance</th></tr></thead>
+          <tbody>
+            {Array.from({ length: picks + 1 }, (_, hits) => (
+              <tr key={hits}>
+                <td>{hits}</td>
+                {KENO_RISKS.map((r) => <td key={r}>{KENO_TABLE[r][picks - 1]![hits] ? formatMult(KENO_TABLE[r][picks - 1]![hits]! * 100) : '–'}</td>)}
+                <td>{formatChance(chance(hits))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
+
 export const Rules = () => (
   <>
     <ul className="regeln">
@@ -31,25 +57,6 @@ export const Rules = () => (
       <li>Das Risiko verschiebt die Auszahlung: Bei „Schwer“ zahlen nur viele Treffer, dafür deutlich mehr.</li>
       <li>„Zufallsauswahl“ mischt so viele Zahlen, wie du gerade gewählt hast. Ohne Auswahl sind es {KENO_MAX_PICKS}.</li>
     </ul>
-    <h3>Auszahlung nach Auswahl und Treffern</h3>
-    {KENO_RISKS.map((risk) => (
-      // Ohne minWidth wüchse der Bereich mit der Tabelle, statt sie rollen zu lassen
-      <details key={risk} style={{ minWidth: 0 }}>
-        <summary>Risiko {LEVEL_LABEL[risk]}</summary>
-        <div className="rollbar" style={{ margin: 0, padding: 0 }}>
-          <table className="tabelle">
-            <thead><tr><th style={FIXED}>Auswahl</th>{Array.from({ length: KENO_MAX_PICKS + 1 }, (_, hits) => <th key={hits}>{hits}&nbsp;Tr.</th>)}</tr></thead>
-            <tbody>
-              {KENO_TABLE[risk].map((row, i) => (
-                <tr key={i}>
-                  <td style={FIXED}>{i + 1}</td>
-                  {Array.from({ length: KENO_MAX_PICKS + 1 }, (_, hits) => <td key={hits}>{row[hits] ? formatMult(row[hits] * 100) : hits < row.length ? '–' : ''}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
-    ))}
+    <Payouts />
   </>
 )

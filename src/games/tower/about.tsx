@@ -39,7 +39,7 @@ export const Rules = () => (
     </ul>
     <h3>Multiplikator je Etage</h3>
     <div className="rollbar">
-      <table className="tabelle" style={{ fontSize: 12 }}>
+      <table className="tabelle eng">
         <thead><tr><th scope="col">Etage</th>{LEVELS.map((l) => <th key={l} scope="col">{LEVEL_LABEL[l]}</th>)}</tr></thead>
         <tbody>
           {Array.from({ length: TOWER_FLOORS }, (_, i) => (

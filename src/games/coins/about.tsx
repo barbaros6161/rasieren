@@ -1,8 +1,36 @@
-import { formatMult } from '../../core/money/money.ts'
+import { useState } from 'react'
+import { binomial } from '../../core/engine/math.ts'
+import { formatChance, formatMult } from '../../core/money/money.ts'
+import { Slider } from '../../ui/controls.tsx'
 import { coinsMult } from './engine.ts'
 import { Face } from './faces.tsx'
 
-const COUNTS = Array.from({ length: 10 }, (_, i) => i + 1)
+/** Multiplikator und Chance für jede Mindestzahl bei der gewählten Zahl an Münzen */
+function Payouts() {
+  const [count, setCount] = useState(5)
+  const chance = (min: number): number => {
+    let ways = 0
+    for (let k = min; k <= count; k++) ways += Number(binomial(count, k))
+    return ways / 2 ** count
+  }
+  return (
+    <>
+      <h3>Auszahlungen</h3>
+      <Slider label="Münzen" min={1} max={10} value={count} hint={count} onChange={setCount} />
+      <div className="rollbar">
+        <table className="tabelle">
+          <thead><tr><th scope="col">Mindestens</th><th scope="col">Multiplikator</th><th scope="col">Chance</th></tr></thead>
+          <tbody>
+            {Array.from({ length: count }, (_, i) => i + 1).map((min) => {
+              const mult = coinsMult(count, min)
+              return <tr key={min}><td>{min}</td><td>{mult === null ? 'gesperrt' : formatMult(mult)}</td><td>{formatChance(chance(min))}</td></tr>
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
 
 export const Art = () => (
   <svg viewBox="0 0 120 90" aria-hidden="true">
@@ -22,22 +50,6 @@ export const Rules = () => (
       <li>Kombinationen unter {formatMult(10_100)} sind gesperrt.</li>
       <li>Der Wurf steht vor dem Flug fest, die Animation folgt ihm.</li>
     </ul>
-    <h3>Multiplikator nach Mindestzahl</h3>
-    <div className="rollbar">
-      <table className="tabelle">
-        <thead><tr><th scope="col">Münzen</th>{COUNTS.map((k) => <th key={k} scope="col">ab {k}</th>)}</tr></thead>
-        <tbody>
-          {COUNTS.map((n) => (
-            <tr key={n}>
-              <th scope="row">{n}</th>
-              {COUNTS.map((k) => {
-                const mult = coinsMult(n, k)
-                return <td key={k}>{mult !== null ? formatMult(mult) : k <= n ? 'gesperrt' : ''}</td>
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Payouts />
   </>
 )

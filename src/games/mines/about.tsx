@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { binomial } from '../../core/engine/math.ts'
-import { formatMult } from '../../core/money/money.ts'
+import { formatChance, formatMult } from '../../core/money/money.ts'
 import { Slider } from '../../ui/controls.tsx'
 import { FIELDS, minesMult } from './engine.ts'
 
@@ -17,8 +17,6 @@ export const Art = () => (
   </svg>
 )
 
-const percent = new Intl.NumberFormat('de-DE', { maximumSignificantDigits: 3 })
-
 /** Alle Multiplikatoren zur gewählten Minenzahl, berechnet mit derselben Funktion wie die Auszahlung */
 function Payouts() {
   const [mines, setMines] = useState(3)
@@ -32,7 +30,7 @@ function Payouts() {
           <thead><tr><th>Kristalle</th><th>Multiplikator</th><th>Chance</th></tr></thead>
           <tbody>
             {Array.from({ length: safe }, (_, i) => i + 1).map((k) => (
-              <tr key={k}><td>{k}</td><td>{formatMult(minesMult(mines, k))}</td><td>{percent.format((Number(binomial(safe, k)) / Number(binomial(FIELDS, k))) * 100)} %</td></tr>
+              <tr key={k}><td>{k}</td><td>{formatMult(minesMult(mines, k))}</td><td>{formatChance(Number(binomial(safe, k)) / Number(binomial(FIELDS, k)))}</td></tr>
             ))}
           </tbody>
         </table>
