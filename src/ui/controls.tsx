@@ -49,9 +49,13 @@ export function DecimalField({ label, value, onChange, min, max, unit, digits = 
           value={text ?? toInput(value, digits)}
           onFocus={(e) => {
             before.current = value
-            setText(toInput(value, digits))
+            const shown = toInput(value, digits)
+            setText(shown)
             const input = e.currentTarget
-            requestAnimationFrame(() => input.select())
+            input.select()
+            // Safari hebt die Markierung beim Loslassen wieder auf, deshalb noch einmal ein Bild später.
+            // Wurde bis dahin schon getippt, würde sonst die nächste Ziffer die erste ersetzen.
+            requestAnimationFrame(() => input.value === shown && input.select())
           }}
           onChange={(e) => {
             setText(e.target.value)

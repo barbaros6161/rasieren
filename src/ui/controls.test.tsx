@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AVATAR_COUNT } from '../config/brand.ts'
 import { AVATARS } from './Avatar.tsx'
 import { Segmented, StakeField } from './controls.tsx'
@@ -36,6 +36,36 @@ describe('Einsatzfeld', () => {
       expect(value()).toBe(expected)
       expect(input).toHaveProperty('value', `${Math.floor(expected / 100)},${String(expected % 100).padStart(2, '0')}`)
     }
+  })
+
+  it('verschluckt keine Ziffer, die vor dem Markieren des Inhalts getippt wurde', async () => {
+    const waiting: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (job: FrameRequestCallback) => waiting.push(job))
+    try {
+      const user = userEvent.setup()
+      render(<Stake />)
+      const input = screen.getByLabelText<HTMLInputElement>('Einsatz')
+      await user.click(input)
+      // Ein Tippen direkt nach dem Fokus ersetzt den alten Wert
+      input.select()
+      await user.keyboard('1')
+      expect(waiting.length).toBeGreaterThan(0)
+      for (const job of waiting.splice(0)) job(0)
+      await user.keyboard('234')
+      expect(value()).toBe(123_400)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('markiert beim Antippen den ganzen Inhalt', async () => {
+    const user = userEvent.setup()
+    render(<Stake />)
+    const input = screen.getByLabelText<HTMLInputElement>('Einsatz')
+    await user.click(input)
+    await vi.waitFor(() => expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]))
+    await user.keyboard('7')
+    expect(value()).toBe(700)
   })
 
   it('hält die Grenzen ein und ignoriert Unsinn', async () => {

@@ -70,9 +70,11 @@ describe('Wallet', () => {
 
   it('merkt sich an der Runde, was am Höchstguthaben wirklich gutgeschrieben wurde', async () => {
     const { id } = await fresh()
-    await topUp(id, LIMITS.maxBalance)
-    // 98 % Chance: In wenigen Runden kommt sicher ein Gewinn am Höchstguthaben vor
-    for (let i = 0; i < 20; i++) await placeBet(id, diceEngine, { chance: 9800, direction: 'under' }, 10_000_000)
+    // Jede Runde beginnt am Höchstguthaben. Bei 98 % Chance bleibt in 20 Runden nie ein Gewinn aus.
+    for (let i = 0; i < 20; i++) {
+      await topUp(id, LIMITS.maxBalance)
+      await placeBet(id, diceEngine, { chance: 9800, direction: 'under' }, 10_000_000)
+    }
     const rounds = await listRounds(id, {}, 100)
     const capped = rounds.filter((r) => r.credited !== undefined)
     expect(capped.length).toBeGreaterThan(0)
