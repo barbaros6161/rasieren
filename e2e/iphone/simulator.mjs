@@ -2,6 +2,7 @@
 // Der Server läuft auf dem Mac selbst. Wird er beendet, ist die App ohne Netz.
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { request } from 'node:http'
 
 const PAGE = readFileSync(new URL('./page.js', import.meta.url), 'utf8')
 const URL_APP = 'http://localhost:4199/rasieren/'
@@ -17,7 +18,7 @@ const phones = Object.entries(devices).filter(([k]) => k.includes('iOS')).flatMa
 phones.sort((a, b) => parseFloat(b.version) - parseFloat(a.version) || parseInt(b.name.slice(7)) - parseInt(a.name.slice(7)))
 const phone = phones[0]
 note('gerät', `${phone.name}, iOS ${phone.version}`)
-execFileSync('xcrun', ['simctl', 'bootstatus', phone.udid, '-b'], { stdio: 'inherit', timeout: 600_000 })
+execFileSync('xcrun', ['simctl', 'bootstatus', phone.udid, '-b'], { stdio: 'ignore', timeout: 600_000 })
 
 // ---------- Server und Appium ----------
 const run = (command, args) => spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true })
@@ -33,11 +34,22 @@ await waitFor(() => reachable('http://127.0.0.1:4723/status'), 60_000, 'Appium')
 
 // ---------- WebDriver ----------
 let session
-async function wd(method, path, body, timeout = 300_000) {
-  const res = await fetch(`http://127.0.0.1:4723${path === '/session' ? path : `/session/${session}${path}`}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(timeout) })
-  const { value } = await res.json()
-  if (!res.ok) throw new Error(`${path}: ${value?.message ?? res.status}`.slice(0, 600))
-  return value
+/** Ohne fetch: Dessen Grenze von 5 Minuten reicht nicht, wenn Appium seine Steuerung erst noch übersetzt */
+function wd(method, path, body, timeout = 300_000) {
+  return new Promise((resolve, reject) => {
+    const req = request({ host: '127.0.0.1', port: 4723, method, path: path === '/session' ? path : `/session/${session}${path}`, headers: { 'content-type': 'application/json' }, timeout }, (res) => {
+      const parts = []
+      res.on('data', (d) => parts.push(d))
+      res.on('end', () => {
+        const { value } = JSON.parse(Buffer.concat(parts).toString('utf8'))
+        if (res.statusCode < 300) resolve(value)
+        else reject(new Error(`${path}: ${value?.message ?? res.statusCode}`.slice(0, 600)))
+      })
+    })
+    req.on('timeout', () => req.destroy(new Error(`${path}: keine Antwort`)))
+    req.on('error', reject)
+    req.end(body && JSON.stringify(body))
+  })
 }
 const execute = (script, ...args) => wd('POST', '/execute/sync', { script, args })
 const context = (name) => wd('POST', '/context', { name })
