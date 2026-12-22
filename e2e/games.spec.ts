@@ -53,12 +53,14 @@ async function playRound(page: Page, id: string): Promise<void> {
   await expect(page.locator('.ergebnisse li').first(), id).toBeVisible({ timeout: 15_000 })
 }
 
-test('Alle 20 Spiele: über die Lobby erreichbar, spielbar, RTP sichtbar, jede Runde nachprüfbar', async ({ page }) => {
+test('Alle 20 Spiele ohne Netz: über die Lobby erreichbar, spielbar, RTP sichtbar, jede Runde nachprüfbar', async ({ page, context }) => {
   test.setTimeout(400_000)
   await start(page)
   await topUp(page, '100000')
   await setTurbo(page)
   await page.getByRole('switch', { name: /Bots bei Crash/ }).click()
+  await expect(page.getByText(/Offline bereit/).first()).toBeVisible({ timeout: 30_000 })
+  await context.setOffline(true)
   await go(page, '/')
   const links = page.locator('.lobby section').filter({ has: page.getByRole('heading', { name: /^(Slots|Originals)$/ }) }).locator('.kachel > a')
   await expect(links).toHaveCount(20)

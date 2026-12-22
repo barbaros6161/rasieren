@@ -36,7 +36,7 @@ function applyVolumes(): void {
 /** Im Hintergrund bleibt es still, auch am PC */
 if (typeof document !== 'undefined')
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) void ctx?.suspend()
+    if (document.hidden) ctx?.suspend().catch(() => undefined) // scheitert harmlos, wenn die Seite gerade verlassen wird
     else if (ctx) unlockAudio()
   })
 
