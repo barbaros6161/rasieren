@@ -47,3 +47,5 @@ Jeder Push auf `main` wird geprüft und nur bei grünen Tests veröffentlicht.
 | `e2e` | Browsertests |
 
 Schriften: Inter und Barlow Condensed, beide unter der SIL Open Font License (siehe `public/licenses`).
+
+Die Lizenztexte der verwendeten Bibliotheken sammelt der Build in `dist/licenses/bibliotheken.txt`. In der App stehen alle Lizenzen unter Einstellungen → Über → „Lizenzen anzeigen“.
