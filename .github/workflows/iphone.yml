@@ -30,6 +30,8 @@ jobs:
           ls -la wda || true
       - name: Prüfung in Mobile Safari und als installierte App
         run: node e2e/iphone/simulator.mjs
+        env:
+          VERGLEICH: '1'
       - uses: actions/upload-artifact@v7
         if: always()
         with:

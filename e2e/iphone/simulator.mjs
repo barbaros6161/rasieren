@@ -87,6 +87,24 @@ async function speed(key) {
   note(`${key} Crash`, await page('crash'))
 }
 
+/** Woran liegt die Bildrate? Jede Variante schaltet einen Verdächtigen ab. */
+const compare = async () => {
+  const stage = '.buehne{background:none!important;box-shadow:none!important}.buehne::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;will-change:transform;background:radial-gradient(120% 90% at 50% 0%,#1a222b 0%,#11161c 62%,#0e1318 100%)}'
+  const text = '.crash-zahl{text-shadow:none!important;will-change:transform}.crash-status{text-shadow:none!important}'
+  for (const [name, css, ratio] of [
+    ['nur Zeichenfläche', 'body *{visibility:hidden!important}.buehne canvas{visibility:visible!important}', 3],
+    ['ohne Zeichenfläche', '.buehne canvas{visibility:hidden!important}', 3],
+    ['Zeichenfläche 2-fach', '', 2],
+    ['Verlauf auf eigener Ebene', stage, 3],
+    ['Zahl ohne Schatten', text, 3],
+    ['alles zusammen', stage + text, 2],
+    ['unverändert', '', 3],
+  ]) {
+    await page('css', css, ratio)
+    note(`Vergleich ${name}`, { plinko: await page('plinko'), crash: await page('crash') })
+  }
+}
+
 let failed = false
 const step = async (name, job) => {
   console.log(`\n== ${name}`)
@@ -119,7 +137,13 @@ await step('Safari', async () => {
   await shot('safari-start')
   note('browser', await page('start', 'Simulator'))
   note('Safari bereit', await page('offlineReady'))
+  // Safaris Hinweisblase liegt sonst durchscheinend über der App und bremst jedes Bild
+  await context('NATIVE_APP')
+  if ((await find("name == 'TipView'")).length > 0) await tap("label == 'Close' AND visible == 1", 'Hinweisblase')
+  const web = await waitFor(async () => (await wd('GET', '/contexts')).find((c) => c.startsWith('WEBVIEW')), 60_000, 'Webansicht')
+  await context(web)
   await speed('Safari')
+  if (process.env.VERGLEICH) await compare()
   await shot('safari')
 })
 

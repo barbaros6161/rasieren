@@ -61,8 +61,17 @@
     baccarat: { before: () => place(/^Spieler/) },
   }
   const done = async (id) => (await table('rounds')).filter((r) => r.gameId === id && r.status === 'done').length
+  // Zählt mit, wie lange der eigene Code je Bild rechnet
+  let work = 0
+  const native = window.requestAnimationFrame.bind(window)
+  window.requestAnimationFrame = (job) => native((t) => {
+    const from = performance.now()
+    job(t)
+    work += performance.now() - from
+  })
   const frames = (ms) => new Promise((resolve) => {
     const gaps = []
+    work = 0
     let last = performance.now()
     const start = last
     requestAnimationFrame(function step(t) {
@@ -71,7 +80,7 @@
       if (t - start < ms) return requestAnimationFrame(step)
       gaps.shift()
       gaps.sort((a, b) => a - b)
-      resolve({ fps: +(1000 * gaps.length / gaps.reduce((a, x) => a + x, 0)).toFixed(1), p95: +gaps[Math.floor(gaps.length * 0.95)].toFixed(1), max: +gaps.at(-1).toFixed(1) })
+      resolve({ fps: +(1000 * gaps.length / gaps.reduce((a, x) => a + x, 0)).toFixed(1), p95: +gaps[Math.floor(gaps.length * 0.95)].toFixed(1), max: +gaps.at(-1).toFixed(1), rechenzeit: +(work / gaps.length).toFixed(2) })
     })
   })
   const extra = new CSSStyleSheet()
@@ -115,7 +124,10 @@
       const [profiles, ledger, rounds] = await Promise.all(['profiles', 'ledger', 'rounds'].map(table))
       return { runden: rounds.length, spiele: new Set(rounds.map((r) => r.gameId)).size, stimmt: profiles.every((p) => p.prunedSum + ledger.filter((l) => l.profileId === p.id).reduce((a, l) => a + l.amount, 0) === p.balance) }
     },
-    css: (text) => extra.replaceSync(text),
+    css(text, ratio) {
+      extra.replaceSync(text)
+      Object.defineProperty(window, 'devicePixelRatio', { value: ratio, configurable: true })
+    },
     async idle() { await go('/wallet', 'h1'); return frames(2000) },
     async plinko() {
       await go('/spiel/plinko', '.plinko canvas')
@@ -126,8 +138,10 @@
       const result = await frames(4000)
       on = false
       await pressing
-      await sleep(1800)
-      return { ...result, kugeln: most }
+      // Noch einmal ohne neue Runden: nur die Bewegung der letzten Kugeln
+      const falling = await frames(900)
+      await sleep(1500)
+      return { ...result, kugeln: most, nurFallen: falling.fps }
     },
     async crash() {
       await go('/spiel/crash', '.crash')
