@@ -43,7 +43,7 @@ export default function View() {
   })
   const { view, options: o, auto } = game
   const running = view?.status === 'open'
-  const picking = auto.mode === 'auto' && !running
+  const picking = auto.mode === 'auto' && !running && !auto.running
   const locked = game.status !== 'idle' || auto.running
   const maxPreset = FIELDS - o.mines
   const chosen = preset.slice(0, maxPreset)

@@ -188,6 +188,7 @@ dialog.blatt[open] { animation: blatt-auf var(--mittel) var(--aus); }
 dialog.blatt[open]::backdrop { animation: einblenden var(--mittel) ease-out; }
 .blatt-kopf { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 6px 20px; background: var(--flaeche); }
 .blatt-inhalt { padding: 6px 20px calc(24px + var(--unten)); display: grid; gap: 16px; }
+.blatt-inhalt > * { min-width: 0; }
 @keyframes blatt-auf { from { transform: translateY(24px); opacity: 0; } }
 @keyframes einblenden { from { opacity: 0; } }
 @media (min-width: 700px) {
@@ -228,7 +229,8 @@ dialog.blatt[open]::backdrop { animation: einblenden var(--mittel) ease-out; }
 .ergebnisse li.win { color: var(--gewinn); }
 .ergebnisse li.win::before { content: none; }
 .ergebnisse li:first-child { animation: einblenden var(--mittel) ease-out; }
-.steuerung { display: grid; gap: 12px; }
+/* Ohne eigenen Kasten klebt der Hauptknopf im ganzen Spiel, auch neben einer hohen Spielfläche */
+.steuerung { display: contents; }
 .zeile { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-items: end; }
 .haupt { position: sticky; bottom: calc(var(--tabs) + var(--unten)); z-index: 5; display: grid; gap: 8px; padding: 8px 0 10px; margin-bottom: -10px; background: linear-gradient(transparent, var(--grund) 10px); }
 .hauptknopf {
@@ -241,13 +243,25 @@ dialog.blatt[open]::backdrop { animation: einblenden var(--mittel) ease-out; }
 .hauptknopf.ruhig { background: var(--karte-hell); color: var(--text); }
 .hauptknopf:active:not(:disabled) { transform: scale(0.985); }
 .hauptknopf:disabled { opacity: 0.5; }
+/* clip-path schneidet einen äußeren Rahmen ab */
+.hauptknopf:focus-visible { outline: 3px solid var(--auf-akzent); outline-offset: -6px; }
+.hauptknopf.ruhig:focus-visible { outline-color: var(--akzent); }
+.buehne button:focus-visible, .kopf-guthaben:focus-visible { outline-offset: -3px; }
 @media (min-width: 1024px) {
-  .spiel { grid-template-columns: 330px minmax(0, 1fr); grid-template-rows: auto minmax(420px, 1fr) auto; gap: 14px 20px; min-height: calc(100svh - var(--kopf) - 80px); }
+  .spiel { grid-template-columns: 330px minmax(0, 1fr); grid-template-rows: auto minmax(max(420px, calc(100svh - var(--kopf) - 200px)), auto) auto 1fr; gap: 14px 20px; min-height: calc(100svh - var(--kopf) - 80px); }
   .spiel-kopf { grid-column: 1 / -1; margin: 0; }
   .buehne { grid-column: 2; grid-row: 2; }
   .ergebnisse { grid-column: 2; grid-row: 3; }
-  .steuerung { grid-column: 1; grid-row: 2 / span 2; align-content: start; background: var(--flaeche); box-shadow: var(--kante); border-radius: 6px; padding: 16px; }
-  .haupt { position: static; margin: 0; padding: 0; background: none; }
+  .steuerung { display: grid; gap: 12px; grid-column: 1; grid-row: 2 / span 3; align-content: start; background: var(--flaeche); box-shadow: var(--kante); border-radius: 6px; padding: 16px; }
+  .haupt { bottom: 0; margin: 0 0 -16px; padding: 10px 0 16px; background: linear-gradient(transparent, var(--flaeche) 10px); }
+}
+/* Handy im Querformat: Spielfläche links, Bedienung rechts */
+@media (min-width: 640px) and (max-width: 1023px) and (max-height: 500px) {
+  .spiel { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; gap: 10px 14px; }
+  .spiel-kopf { grid-column: 1 / -1; }
+  .buehne { grid-column: 1; grid-row: 2; min-height: 236px; }
+  .ergebnisse { grid-column: 1; grid-row: 3; }
+  .spiel .steuerung { display: grid; gap: 12px; grid-column: 2; grid-row: 2 / span 3; align-content: start; }
 }
 .auto-liste { display: grid; gap: 12px; }
 .auto-stand { display: flex; justify-content: space-between; font-size: 14px; }

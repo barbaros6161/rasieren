@@ -1,0 +1,68 @@
+.keno { display: grid; grid-template-rows: 1fr auto; gap: 7px; padding: 9px 10px 8px; min-width: 0; }
+.keno-feld { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(44px, 1fr); gap: 4px; }
+.keno-kachel {
+  --scheibe: 37px;
+  position: relative; isolation: isolate; min-height: 44px; min-width: 0; display: grid; place-items: center; border-radius: 4px; clip-path: var(--schnitt-klein);
+  font: 600 19px/1 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; color: var(--text);
+  background: linear-gradient(155deg, #52636f, #3a4753); transition: transform var(--kurz) var(--aus), opacity var(--kurz);
+}
+.keno-kachel:active { transform: scale(0.94); }
+.keno-kachel:focus-visible { outline-offset: -3px; }
+.keno-kachel.gewaehlt { background: linear-gradient(155deg, #b5e8fb, #6fc8ec); color: var(--auf-akzent); font-weight: 700; }
+.keno-feld.zeigt .keno-kachel:not(.gewaehlt, .treffer, .fehlgriff, .gezogen) { opacity: 0.62; }
+
+/* Gezogene Zahlen liegen auf einer Scheibe, eigene Zahlen auf Blau. Ein Treffer hat beides. */
+.keno-kachel.gezogen, .keno-kachel.treffer { color: var(--auf-akzent); font-weight: 700; }
+.keno-kachel.gezogen { background: #10171e; }
+.keno-kachel.treffer { background: linear-gradient(155deg, #3d9bc0, #226582); }
+.keno-kachel.gezogen::before, .keno-kachel.treffer::before {
+  content: ''; position: absolute; z-index: -1; inset: 0; margin: auto; width: var(--scheibe); height: var(--scheibe); border-radius: 50%;
+  background: #8b9aa8; animation: keno-scheibe 210ms var(--aus);
+}
+.keno-kachel.treffer::before { background: #fff; box-shadow: 0 0 0 3px rgb(255 255 255 / 0.28); animation-name: keno-treffer; }
+@keyframes keno-scheibe { from { transform: scale(0.4); opacity: 0; } }
+@keyframes keno-treffer { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } }
+.keno-kachel.treffer::after { content: ''; position: absolute; right: 6px; bottom: 7px; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; rotate: 42deg; }
+
+/* Fehlgriff: nur noch der Umriss der eigenen Kachel, dazu ein Kreuz */
+.keno-kachel.fehlgriff { background: #4f94b0; color: #bcd9e6; }
+.keno-kachel.fehlgriff::before { content: ''; position: absolute; z-index: -1; inset: 2px; border-radius: 3px; clip-path: var(--schnitt-klein); background: #16212a; }
+.keno-kachel.fehlgriff::after { content: '×'; position: absolute; right: 5px; bottom: 2px; font: 600 14px/1 'Inter', sans-serif; color: #8fc3da; }
+
+.keno-fuss { display: grid; gap: 5px; min-width: 0; }
+.keno-stand { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; line-height: 18px; font-weight: 600; padding: 0 2px; white-space: nowrap; }
+.keno-ergebnis { font-size: 14px; animation: einblenden var(--mittel) ease-out; }
+.keno-leiste { display: flex; gap: 2px; }
+.keno-leiste li {
+  flex: 1 1 auto; min-width: 0; height: 38px; display: grid; place-content: center; justify-items: center; gap: 2px; padding: 0 2px; border-radius: 3px;
+  background: #222d37; font: 600 12.5px/1 'Barlow Condensed', sans-serif; white-space: nowrap;
+}
+.keno-leiste b { font-size: 14px; font-weight: 700; color: var(--text-leise); }
+.keno-leiste .aktiv { background: var(--akzent); color: var(--auf-akzent); }
+.keno-leiste .aktiv b { color: inherit; }
+.keno-leiste .aktiv.gewonnen { background: var(--gewinn); }
+.keno-leiste .aktiv.beendet { background: #a9b7c4; }
+.keno-leiste .leer-aus { color: var(--text-leise); }
+.keno-leer { height: 38px; display: grid; place-items: center; border-radius: 3px; background: #1a232b; color: var(--text-leise); font-size: 13.5px; font-weight: 550; }
+.keno-knoepfe { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+
+@media (hover: hover) {
+  .keno-kachel[aria-disabled='false']:hover:not(.gewaehlt, .treffer, .fehlgriff, .gezogen) { background: linear-gradient(155deg, #657886, #4a5966); }
+}
+@media (max-width: 379px) { .keno { gap: 5px; padding-top: 7px; } }
+@media (min-width: 380px) { .keno-feld { gap: 5px; } }
+@media (min-width: 640px) {
+  .keno { padding: 18px 20px 16px; gap: 14px; }
+  .keno-feld { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; }
+}
+@media (min-width: 1024px) {
+  .keno { align-content: center; grid-template-rows: auto auto; gap: 20px; width: min(100%, (100svh - 300px) * 1.55); justify-self: center; }
+  .keno-kachel { --scheibe: 74%; aspect-ratio: 1; font-size: clamp(22px, 2.4vw, 30px); }
+  .keno-kachel::before { height: auto !important; aspect-ratio: 1; }
+  .keno-kachel.fehlgriff::before { aspect-ratio: auto; }
+  .keno-stand { font-size: 15px; }
+  .keno-ergebnis { font-size: 18px; }
+  .keno-leiste { gap: 4px; }
+  .keno-leiste li { height: 52px; font-size: 16px; }
+  .keno-leiste b { font-size: 18px; }
+}

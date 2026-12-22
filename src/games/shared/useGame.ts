@@ -107,7 +107,7 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
 
   // Veränderliches gehört in eine Referenz, damit laufende Serien immer den aktuellen Stand sehen
   const live = useRef({
-    mounted: true, inflight: 0, roundId: null as number | null, view: null as V | null,
+    mounted: true, inflight: 0, pressedAt: 0, skipNext: false, roundId: null as number | null, view: null as V | null,
     clocks: new Set<Clock>(), releases: new Set<() => void>(), auto: false, stop: null as StopReason | null, config,
   })
   // Vor jedem Ereignis aktuell: laufende Serien lesen hier die neueste Fassung
@@ -124,6 +124,8 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
     l.releases.add(release)
     const clock = new Clock(useApp.getState().profile?.settings.turbo ?? false)
     l.clocks.add(clock)
+    if (l.skipNext) clock.skip()
+    l.skipNext = false
     const next = engine.publicView(result.state) as V
     l.view = next
     l.roundId = result.finished ? null : result.round.id!
@@ -155,6 +157,8 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
     const limit = l.config.parallel ?? 1
     if (l.inflight >= limit) return null
     l.inflight++
+    l.pressedAt = performance.now()
+    l.skipNext = false
     if (l.inflight >= limit) setStatus('busy')
     setPlaying(true)
     try {
@@ -293,7 +297,10 @@ export function useGame<O extends object, S, A, V>(engine: GameEngine<O, S, A>, 
     bet: () => (live.current.auto ? Promise.resolve(null) : guard(rawBet)),
     act: (action) => (live.current.auto ? Promise.resolve(null) : guard(() => rawAct(action))),
     skip: () => {
-      for (const c of live.current.clocks) c.skip()
+      const l = live.current
+      for (const c of l.clocks) c.skip()
+      // Während noch gebucht wird, gilt der Wunsch für die gleich folgende Animation. Der Tipp, der die Buchung auslöste, zählt nicht.
+      if (l.clocks.size === 0 && l.inflight > 0 && performance.now() - l.pressedAt > 50) l.skipNext = true
     },
     auto: { ...auto, mode: auto.running ? 'auto' : mode, setMode, config: autoConfig, setConfig: (c) => writeAuto(key, c), start: () => void start(), stop: () => stop('user') },
   }

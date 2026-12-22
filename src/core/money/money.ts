@@ -72,6 +72,7 @@ export function parseDecimal(input: string, digits = 2): number | null {
 
 /** Für Eingabefelder: ohne Tausenderpunkte, damit das Bearbeiten nicht springt */
 export function toInput(units: number, digits = 2): string {
+  if (digits === 0) return String(units)
   const base = 10 ** digits
   const whole = Math.floor(units / base)
   const frac = String(units % base).padStart(digits, '0')

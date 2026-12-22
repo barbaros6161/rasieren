@@ -1,0 +1,52 @@
+.rad { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 12px; padding: 20px 10px 10px; min-width: 0; }
+.rad-kranz {
+  position: relative; align-self: center; width: min(100%, max(43svh, 250px)); aspect-ratio: 1; border-radius: 50%;
+  background: linear-gradient(150deg, #c9d6e0, #5b6a78 38%, #33404c 70%, #7e8f9e); box-shadow: 0 10px 28px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+.rad-scheibe { position: absolute; inset: 2.2%; width: 95.6%; height: 95.6%; border-radius: 50%; background: #10161c; will-change: transform; animation: rad-an 200ms var(--aus); }
+@keyframes rad-an { from { scale: 0.97; opacity: 0; } }
+.rad .stufe-0 { --ton: #2b3742; --schrift: #a5b3c0; }
+.rad .stufe-1 { --ton: #566878; --schrift: #fff; }
+.rad .stufe-2 { --ton: #266d8a; --schrift: #fff; }
+.rad .stufe-3 { --ton: #7fd4f5; --schrift: #0b0e12; }
+.rad .stufe-4 { --ton: #f2c66d; --schrift: #0b0e12; }
+.rad-segment { transition: opacity var(--mittel); }
+.rad-segment path { fill: var(--ton); stroke: #10161c; stroke-width: 0.9; }
+.rad-segment text { fill: var(--schrift); font: 600 11px 'Barlow Condensed', sans-serif; }
+.rad-segment .felder-10 { font-size: 15px; }
+.rad-segment .felder-50 { font-size: 9px; }
+.rad-scheibe.fertig .rad-segment:not(.treffer) { opacity: 0.42; }
+.rad-scheibe .rad-rahmen { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }
+.rad-stift { fill: #dfe9f1; }
+.rad-nabe {
+  position: absolute; inset: 30.5%; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: 1px; text-align: center;
+  background: radial-gradient(110% 90% at 50% 0%, #27323d, #131a21 70%); box-shadow: 0 0 0 3px #8b9cab, 0 0 0 4px #10161c, 0 3px 14px 4px rgb(0 0 0 / 0.45);
+}
+.rad-nabe b { font: 700 clamp(28px, 8.6vw, 34px)/1 'Barlow Condensed', sans-serif; }
+.rad-nabe small { font: 600 15px/1.25 'Barlow Condensed', sans-serif; color: var(--text-leise); }
+.rad-nabe small.gewinn { color: var(--gewinn); }
+.rad-zeiger { position: absolute; top: -14px; left: 50%; width: 28px; margin-left: -14px; transform-origin: 50% 28%; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.55)); }
+
+.rad-legende { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; width: 100%; max-width: 560px; }
+.rad-legende li {
+  position: relative; display: grid; justify-items: center; gap: 1px; padding: 10px 2px 6px; border-radius: 3px; background: #1d2731; line-height: 1.15; overflow: hidden;
+  transition: transform var(--mittel) var(--aus);
+}
+.rad-legende li::before { content: ''; position: absolute; inset: 0 0 auto; height: 5px; background: var(--ton); }
+.rad-legende .stufe-0::before { background: #384551; }
+.rad-legende b { font-size: 14.5px; font-weight: 650; }
+.rad-legende small { font: 600 13px/1.25 'Barlow Condensed', sans-serif; color: var(--text-leise); white-space: nowrap; }
+.rad-legende .aktiv { background: #2d3a46; box-shadow: inset 0 0 0 2px var(--ton); transform: translateY(-4px); }
+.rad-legende .aktiv.stufe-0 { box-shadow: inset 0 0 0 2px #8b9cab; }
+.rad-legende .aktiv small { color: var(--text); }
+
+@media (min-width: 1024px) {
+  .rad { padding: 32px 24px 20px; gap: 20px; }
+  .rad-kranz { width: min(100%, max(100svh - 350px, 300px), 680px); }
+  .rad-nabe b { font-size: clamp(34px, 6.4svh, 60px); }
+  .rad-nabe small { font-size: 19px; }
+  .rad-zeiger { width: 38px; margin-left: -19px; top: -18px; }
+  .rad-legende b { font-size: 17px; }
+  .rad-legende small { font-size: 15px; }
+  .rad-legende li { padding: 13px 4px 9px; }
+}

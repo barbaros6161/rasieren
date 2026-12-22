@@ -1,0 +1,81 @@
+/* Am PC wird die Fläche im Auto-Modus höher als der Bildschirm, der Wurf bleibt trotzdem ganz im Bild */
+.coins { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: max(270px, 100svh - 172px); }
+.coins-kopf { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; padding: 10px 14px 0; }
+.coins-kopf > span:not(.coins-marken) { display: grid; line-height: 1.2; }
+.coins-kopf > span:nth-child(2) { text-align: right; }
+.coins-kopf small { color: var(--text-leise); font-size: 12px; }
+.coins-kopf b { font-size: 17px; font-weight: 650; }
+.coins-marken { grid-column: 1 / -1; display: flex; gap: 4px; padding-inline: 3px; }
+.coins-marken i { flex: 1; height: 7px; transform: skewX(-35deg); background: #222c36; position: relative; }
+.coins-marken .noetig { background: #55646f; }
+.coins-marken i::after { content: ''; position: absolute; inset: 0; background: var(--akzent); opacity: 0; transition: opacity var(--kurz); }
+.coins-marken .voll::after { opacity: 1; }
+.coins.gewonnen .coins-marken i::after { background: var(--gewinn); }
+.coins-text { min-height: 42px; padding: 4px 14px 14px; text-align: center; color: var(--text-leise); font-weight: 550; align-self: end; }
+.coins-text .gewinn { font-weight: 650; }
+
+/* Die Münzen füllen den freien Raum: Durchmesser aus Breite, Höhe, Spalten und Reihen */
+.coins-raum { container-type: size; margin: 12px 16px 8px; }
+.coins-tisch {
+  --d: min((100cqw - var(--spalten) * 12px) / var(--spalten), (100cqh - var(--reihen) * 10px) / var(--reihen), 240px);
+  height: 100%; display: grid; place-content: center; grid-auto-rows: calc(var(--d) + 10px);
+}
+.coin { position: relative; width: var(--d); height: var(--d); place-self: center; }
+.coin-wurf, .coin-koerper, .coin-seite { position: absolute; inset: 0; width: 100%; height: 100%; }
+.coin-wurf { perspective: calc(var(--d) * 4); transition: opacity var(--kurz); }
+.coin-seite.hinten { transform: scaleY(-1); opacity: 0; }
+/* Von der Seite gesehen bleibt nur der Rand der Münze stehen */
+.coin-kante { position: absolute; inset: 47% 1%; border-radius: 2px; background: #6d7c8a; }
+.coin-schatten { position: absolute; inset: 7% 1% -7%; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.75) 78%, transparent); }
+
+.coin.wartet .coin-koerper { animation: coin-wende var(--mittel) var(--aus); }
+@keyframes coin-wende { from { transform: rotateX(-88deg); } }
+
+/* Die Drehung läuft gleichmäßig. Nach jeder Vierteldrehung wechselt die sichtbare Seite, das hängt nicht an backface-visibility. */
+.coin.fliegt { --drehung: calc(var(--flug) * 0.84 / var(--drehungen)); z-index: 2; }
+.coin.fliegt .coin-wurf { animation: coin-wurf var(--flug) var(--warten) both; }
+.coin.fliegt .coin-schatten { animation: coin-schatten var(--flug) var(--warten) both; }
+.coin.fliegt .coin-koerper { animation: coin-dreht var(--drehung) var(--warten) linear var(--drehungen) both; }
+.coin.fliegt .vorn { animation: coin-vorn var(--drehung) var(--warten) linear var(--drehungen) both; }
+.coin.fliegt .hinten { animation: coin-hinten var(--drehung) var(--warten) linear var(--drehungen) both; }
+@keyframes coin-wurf {
+  0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.7, 0.45, 1); }
+  42% { transform: translateY(-32%) scale(1.14); animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.55); }
+  84% { transform: none; animation-timing-function: ease-out; }
+  92% { transform: translateY(-4%); animation-timing-function: ease-in; }
+  100% { transform: none; }
+}
+@keyframes coin-dreht { to { transform: rotateX(360deg); } }
+@keyframes coin-vorn { 0%, 24.99%, 75%, 100% { opacity: 1; } 25%, 74.99% { opacity: 0; } }
+@keyframes coin-hinten { 0%, 24.99%, 75%, 100% { opacity: 0; } 25%, 74.99% { opacity: 1; } }
+@keyframes coin-schatten {
+  0%, 84%, 100% { transform: none; opacity: 1; }
+  42% { transform: translateY(12%) scale(0.72); opacity: 0.45; }
+}
+
+.coin::after { content: ''; position: absolute; inset: calc(var(--d) * -0.045); border-radius: 50%; border: max(3px, var(--d) * 0.028) solid var(--akzent); opacity: 0; transform: scale(1.08); transition: opacity var(--kurz), transform var(--mittel) var(--aus); }
+.coin.passt::after { opacity: 1; transform: none; }
+.coin.daneben .coin-wurf { opacity: 0.38; }
+.coin-haken {
+  position: absolute; z-index: 1; right: -3%; bottom: -3%; width: max(24px, var(--d) * 0.27); aspect-ratio: 1; display: grid; place-items: center; padding: 3px;
+  border-radius: 3px; clip-path: polygon(0 0, 72% 0, 100% 28%, 100% 100%, 0 100%); background: var(--akzent); color: var(--auf-akzent); animation: coin-haken var(--mittel) var(--aus);
+}
+.coin-haken svg { width: 100%; height: 100%; stroke-width: 3px; }
+@keyframes coin-haken { from { transform: scale(0.5); opacity: 0; } }
+.coins.gewonnen .coin::after { border-color: var(--gewinn); }
+.coins.gewonnen .coin-haken { background: var(--gewinn); }
+
+.coins-ziele { display: grid; gap: 5px; }
+.coins-ziele button {
+  display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 66px; padding: 4px 2px; border-radius: 3px; background: var(--karte); line-height: 1.2;
+  transition: background-color var(--kurz), box-shadow var(--kurz), opacity var(--kurz);
+}
+.coins-ziele span { display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 650; }
+.coins-ziele b { font: 600 15.5px/1.2 'Barlow Condensed', sans-serif; color: var(--text); }
+.coins-ziele small { font-size: 11.5px; color: var(--text-leise); }
+.coins-ziele button[aria-checked='true'] { background: var(--karte-hell); box-shadow: inset 0 -2px 0 var(--akzent); }
+.coins-ziele button[aria-checked='true'] b { color: var(--akzent); }
+.coins-ziele button:disabled:not(.gesperrt) { opacity: 0.5; }
+.coins-ziele .gesperrt { background: repeating-linear-gradient(-55deg, #161d24 0 6px, #11171d 6px 12px); }
+.coins-ziele .gesperrt :is(span, b) { color: var(--text-leise); font-weight: 500; }
+@media (hover: hover) { .coins-ziele button:hover:not(:disabled) { background: var(--karte-hell); } }
