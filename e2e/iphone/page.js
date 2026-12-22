@@ -94,9 +94,6 @@
       resolve({ fps: +(1000 * gaps.length / gaps.reduce((a, x) => a + x, 0)).toFixed(1), p95: +gaps[Math.floor(gaps.length * 0.95)].toFixed(1), max: +gaps.at(-1).toFixed(1), rechenzeit: +(work / gaps.length).toFixed(2) })
     })
   })
-  const extra = new CSSStyleSheet()
-  document.adoptedStyleSheets = [extra]
-
   window.pruefung = {
     async start(name) {
       await until(() => document.querySelector('#profil-name'), 20000, 'Startbildschirm')
@@ -135,10 +132,6 @@
       const [profiles, ledger, rounds] = await Promise.all(['profiles', 'ledger', 'rounds'].map(table))
       return { runden: rounds.length, spiele: new Set(rounds.map((r) => r.gameId)).size, stimmt: profiles.every((p) => p.prunedSum + ledger.filter((l) => l.profileId === p.id).reduce((a, l) => a + l.amount, 0) === p.balance) }
     },
-    css(text, ratio) {
-      extra.replaceSync(text)
-      Object.defineProperty(window, 'devicePixelRatio', { value: ratio, configurable: true })
-    },
     async idle() { await go('/wallet', 'h1'); return frames(2000) },
     async plinko() {
       await go('/spiel/plinko', '.plinko canvas')
@@ -170,18 +163,6 @@
         if (phase() === 'running') return { ...result, runde: i + 1 }
       }
       return { fps: null }
-    },
-    async bots(on) {
-      await go('/einstellungen', 'h1')
-      const s = await until(() => q('[role=switch]').find((e) => /Bots bei Crash/.test(e.textContent)), 10000, 'Bots')
-      if ((s.getAttribute('aria-checked') === 'true') !== on) s.click()
-      await sleep(300)
-    },
-    /** Zeichenflächen ohne Durchsicht anlegen, nur für den Vergleich */
-    opaque(on) {
-      const proto = HTMLCanvasElement.prototype
-      proto.echt ??= proto.getContext
-      proto.getContext = on ? function (kind) { return proto.echt.call(this, kind, { alpha: false }) } : proto.echt
     },
     slow: () => slow,
     done,

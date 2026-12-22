@@ -87,34 +87,6 @@ async function speed(key) {
   note(`${key} Crash`, await page('crash'))
 }
 
-/** Woran liegt die Bildrate? Jede Variante schaltet einen Verdächtigen ab. */
-const compare = async () => {
-  const layer = '.buehne{background:none!important;box-shadow:none!important}.buehne::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;will-change:transform;background:radial-gradient(120% 90% at 50% 0%,#1a222b 0%,#11161c 62%,#0e1318 100%)}'
-  const round = '.buehne{overflow:visible!important;border-radius:0!important;isolation:auto!important}'
-  const cut = '*,*::before,*::after{clip-path:none!important}'
-  const bars = '.kopf,.tabs,.haupt{position:static!important}'
-  const text = '.crash-zahl,.crash-status{text-shadow:none!important}.haupt{background:var(--grund)!important}'
-  await page('bots', false)
-  for (const [name, css, ratio, opaque] of [
-    ['unverändert', '', 3, false],
-    ['3-fach undurchsichtig', '', 3, true],
-    ['2-fach', '', 2, false],
-    ['2-fach undurchsichtig', '', 2, true],
-    ['2-fach ohne Rundung', round, 2, false],
-    ['2-fach ohne clip-path', cut, 2, false],
-    ['2-fach ohne feste Leisten', bars, 2, false],
-    ['2-fach Verlauf eigene Ebene', layer, 2, false],
-    ['2-fach ohne Schatten', text, 2, false],
-    ['2-fach alles', layer + round + cut + bars + text, 2, true],
-  ]) {
-    await page('css', css, ratio)
-    await page('opaque', opaque)
-    const short = ({ fps, p95, nurFallen }) => [fps, p95, nurFallen]
-    note(`Vergleich ${name}`, { plinko: await page('plinko').then(short, (e) => e.message), crash: await page('crash').then(short, (e) => e.message) })
-  }
-  note('langsame Wechsel', await page('slow'))
-}
-
 let failed = false
 const step = async (name, job) => {
   console.log(`\n== ${name}`)
@@ -231,8 +203,6 @@ await step('Installierte App ohne Netz', async () => {
   await context('NATIVE_APP')
   await shot('app-offline-ende')
 })
-
-if (process.env.VERGLEICH) await step('Vergleich', async () => { await webview(); await compare() })
 
 note('fertig', !failed)
 await wd('DELETE', '', undefined).catch(() => undefined)

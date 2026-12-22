@@ -4,6 +4,7 @@ import { play } from '../../core/audio/audio.ts'
 import { formatMult } from '../../core/money/money.ts'
 import { Segmented } from '../../ui/controls.tsx'
 import type { Clock } from '../shared/clock.ts'
+import { clearCanvas, pace } from '../shared/canvas.ts'
 import { GameFrame } from '../shared/GameFrame.tsx'
 import { LevelPicker } from '../shared/ladder.tsx'
 import { useGame } from '../shared/useGame.ts'
@@ -56,21 +57,15 @@ class Board {
   }
 
   private readonly tick = (now: number): void => {
+    pace(now)
     this.draw(now)
     this.frame = this.balls.size > 0 || this.glow.size > 0 ? requestAnimationFrame(this.tick) : 0
   }
 
   draw(now: number): void {
-    const { clientWidth: w, clientHeight: h } = this.canvas
-    if (w === 0) return
-    const ratio = Math.min(devicePixelRatio, 3)
-    if (this.canvas.width !== Math.round(w * ratio) || this.canvas.height !== Math.round(h * ratio)) {
-      this.canvas.width = Math.round(w * ratio)
-      this.canvas.height = Math.round(h * ratio)
-    }
-    const g = this.canvas.getContext('2d')!
-    g.setTransform(ratio, 0, 0, ratio, 0, 0)
-    g.clearRect(0, 0, w, h)
+    const surface = clearCanvas(this.canvas)
+    if (!surface) return
+    const { g, w, h } = surface
     const n = this.rows
     const dx = w / (n + 1)
     const top = 16

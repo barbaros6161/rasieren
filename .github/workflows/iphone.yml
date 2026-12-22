@@ -1,8 +1,8 @@
+# Installiert die App im iPhone-Simulator, startet sie ohne Netz und spielt alle Spiele. Dauert rund 20 Minuten.
+# Die gemessene Bildrate schwankt auf den Leih-Macs stark und sagt nichts über ein echtes iPhone.
 name: iPhone-Simulator
 
 on:
-  push:
-    branches: [iphone-simulator]
   workflow_dispatch:
 
 permissions:
@@ -26,12 +26,10 @@ jobs:
           npm install --global appium
           appium driver install xcuitest
           # Fertige Steuerungs-App, sonst übersetzt Xcode sie rund 10 Minuten lang
-          appium driver run xcuitest download-wda-sim -- --platform=ios --outdir="$PWD/wda" || appium driver run xcuitest download-wda-sim --platform=ios --outdir="$PWD/wda" || true
+          appium driver run xcuitest download-wda -- --kind=sim --platform=ios --outdir="$PWD/wda"
           ls -la wda || true
       - name: Prüfung in Mobile Safari und als installierte App
         run: node e2e/iphone/simulator.mjs
-        env:
-          VERGLEICH: '1'
       - uses: actions/upload-artifact@v7
         if: always()
         with:

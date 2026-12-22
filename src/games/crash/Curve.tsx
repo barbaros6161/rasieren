@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { formatMult } from '../../core/money/money.ts'
 import { CRASH_RATE, crashTime, crashValue } from './engine.ts'
 import { useCrash } from './controller.ts'
+import { clearCanvas, pace } from '../shared/canvas.ts'
 
 const axis = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 })
 
@@ -13,16 +14,9 @@ function niceStep(span: number, count: number): number {
 }
 
 function draw(canvas: HTMLCanvasElement, seconds: number, crashed: boolean): void {
-  const { clientWidth: w, clientHeight: h } = canvas
-  if (w === 0) return
-  const ratio = Math.min(devicePixelRatio, 3)
-  if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
-    canvas.width = Math.round(w * ratio)
-    canvas.height = Math.round(h * ratio)
-  }
-  const g = canvas.getContext('2d')!
-  g.setTransform(ratio, 0, 0, ratio, 0, 0)
-  g.clearRect(0, 0, w, h)
+  const surface = clearCanvas(canvas)
+  if (!surface) return
+  const { g, w, h } = surface
   const pad = { left: 46, right: 26, top: 24, bottom: 26 }
   const value = Math.exp(CRASH_RATE * seconds)
   const maxT = Math.max(8, seconds * 1.04)
@@ -102,7 +96,11 @@ export function Curve() {
       const ms = crashed ? crashTime(crashPoint) : phase === 'running' ? Date.now() - startAt : 0
       draw(node, Math.max(0, ms) / 1000, crashed)
       number.current!.textContent = formatMult((crashed ? crashPoint : crashValue(ms)) * 100)
-      if (phase === 'running') frame = requestAnimationFrame(paint)
+      if (phase !== 'running') return
+      frame = requestAnimationFrame((now) => {
+        pace(now)
+        paint()
+      })
     }
     paint()
     const observer = new ResizeObserver(() => {

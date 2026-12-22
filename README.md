@@ -37,7 +37,7 @@ npm run sim        # Vulkanschmiede: 200 Millionen Drehungen
 npm run sim:blackjack   # Blackjack: 20 Millionen Hände mit Basisstrategie
 ```
 
-Jeder Push auf `main` wird geprüft und nur bei grünen Tests veröffentlicht.
+Jeder Push auf `main` wird geprüft und nur bei grünen Tests veröffentlicht. Auf Abruf installiert `gh workflow run iphone.yml` die App in einem iPhone-Simulator, startet sie ohne Netz und spielt alle Spiele durch.
 
 | Ordner | Inhalt |
 | --- | --- |
