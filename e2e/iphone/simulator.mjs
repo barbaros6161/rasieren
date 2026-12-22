@@ -1,7 +1,8 @@
 // Prüft die gebaute App in Mobile Safari und als installierte App im iPhone-Simulator (nur auf einem Mac mit Xcode und Appium).
 // Der Server läuft auf dem Mac selbst. Wird er beendet, ist die App ohne Netz.
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { resolve as absolute } from 'node:path'
 import { request } from 'node:http'
 
 const PAGE = readFileSync(new URL('./page.js', import.meta.url), 'utf8')
@@ -28,7 +29,7 @@ let server
 const online = async () => { server = run('npx', ['vite', 'preview', '--port', '4199', '--strictPort']); await waitFor(() => reachable(URL_APP), 180_000, 'Server') }
 const offline = async () => { process.kill(-server.pid); await waitFor(async () => !(await reachable(URL_APP)), 15_000, 'Server aus') }
 await online()
-const appium = run('appium', ['--port', '4723', '--log-level', 'warn'])
+const appium = run('appium', ['--port', '4723', '--log-level', 'info', '--log-no-colors', '--keep-alive-timeout', '1800'])
 appium.stdout.on('data', (d) => writeFileSync(`${OUT}/appium.log`, d, { flag: 'a' }))
 await waitFor(() => reachable('http://127.0.0.1:4723/status'), 180_000, 'Appium')
 
@@ -97,10 +98,13 @@ const step = async (name, job) => {
   }
 }
 
+const WDA = absolute('wda/WebDriverAgentRunner-Runner.app')
+note('fertige Steuerung', existsSync(WDA))
 session = (await wd('POST', '/session', { capabilities: { alwaysMatch: {
   platformName: 'iOS', browserName: 'Safari', 'appium:automationName': 'XCUITest', 'appium:udid': phone.udid, 'appium:platformVersion': phone.version,
   'appium:wdaLaunchTimeout': 900_000, 'appium:wdaConnectionTimeout': 900_000, 'appium:newCommandTimeout': 900, 'appium:webviewConnectTimeout': 60_000,
   'appium:includeSafariInWebviews': true, 'appium:additionalWebviewBundleIds': ['*'], 'appium:language': 'en', 'appium:locale': 'en_US',
+  ...(existsSync(WDA) ? { 'appium:usePreinstalledWDA': true, 'appium:prebuiltWDAPath': WDA } : {}),
 } } }, 1_500_000)).sessionId
 
 /** Öffnet die App und wartet, bis sie steht und nicht mehr nachlädt */

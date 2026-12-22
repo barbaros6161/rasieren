@@ -25,6 +25,9 @@ jobs:
           sw_vers; xcodebuild -version; xcrun simctl list runtimes
           npm install --global appium
           appium driver install xcuitest
+          # Fertige Steuerungs-App, sonst übersetzt Xcode sie rund 10 Minuten lang
+          appium driver run xcuitest download-wda-sim -- --platform=ios --outdir="$PWD/wda" || appium driver run xcuitest download-wda-sim --platform=ios --outdir="$PWD/wda" || true
+          ls -la wda || true
       - name: Prüfung in Mobile Safari und als installierte App
         run: node e2e/iphone/simulator.mjs
       - uses: actions/upload-artifact@v7
