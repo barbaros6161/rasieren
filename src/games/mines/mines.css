@@ -1,5 +1,5 @@
 .mines { display: grid; grid-template-rows: auto 1fr; }
-.mines-feld { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: min(100% - 28px, 41svh, 520px); place-self: center; padding: 10px 0 12px; }
+.mines-feld { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: min(100% - 28px, max(41svh, 244px), 520px); place-self: center; padding: 10px 0 12px; }
 .mine-kachel {
   aspect-ratio: 1; min-width: 0; border-radius: 4px; clip-path: var(--schnitt-klein); display: grid; place-items: center; padding: 12%;
   background: linear-gradient(155deg, #5a6c7c, #3d4b58); transition: background-color var(--kurz), transform var(--kurz) var(--aus);

@@ -21,9 +21,12 @@
 .chip-leiste { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .chip-wahl { flex: 0 1 360px; display: grid; grid-template-columns: repeat(6, minmax(44px, 50px)); justify-content: space-between; }
 .chip-knopf { height: 48px; padding: 2px; display: grid; place-items: center; transition: transform var(--kurz) var(--aus), opacity var(--kurz); }
+.chip-knopf svg { transition: transform var(--kurz) var(--aus); }
 .chip-knopf svg { width: 100%; max-width: 46px; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.5)); }
 .chip-knopf text { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; }
-.chip-knopf[aria-checked='false'] { opacity: 0.62; transform: scale(0.925); }
+.chip-knopf[aria-checked='false'] { opacity: 0.62; }
+/* Nur das Bild wird kleiner, die Tippfläche bleibt */
+.chip-knopf[aria-checked='false'] svg { transform: scale(0.925); }
 .chip-knopf[aria-checked='true'] svg { border-radius: 50%; box-shadow: 0 0 0 2px var(--grund), 0 0 0 4px var(--akzent); }
 .chip-knopf:active:not(:disabled) { transform: scale(0.94); }
 .chip-knopf:disabled { opacity: 0.4; }

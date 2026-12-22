@@ -55,6 +55,11 @@
   .keno { padding: 18px 20px 16px; gap: 14px; }
   .keno-feld { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; }
 }
+/* Handy quer: Jede Kachel bleibt mindestens 44 px breit */
+@media (min-width: 640px) and (max-width: 1023px) and (max-height: 500px) {
+  .keno { padding: 10px 10px 8px; gap: 8px; }
+  .keno-feld { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+}
 @media (min-width: 1024px) {
   .keno { align-content: center; grid-template-rows: auto auto; gap: 20px; width: min(100%, (100svh - 300px) * 1.55); justify-self: center; }
   .keno-kachel { --scheibe: 74%; aspect-ratio: 1; font-size: clamp(22px, 2.4vw, 30px); }

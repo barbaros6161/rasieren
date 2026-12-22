@@ -116,3 +116,6 @@ span.bj-wahlplatz { opacity: 0.4; }
 .bj-strategie .zug-H { background: #4a5764; }
 .bj-strategie .zug-V, .bj-strategie .zug-W { background: var(--akzent); color: var(--auf-akzent); }
 .bj-strategie .zug-T { background: #1f5c49; }
+
+/* Die lange RTP-Angabe bleibt am Handy einzeilig, sonst rutscht das Einsatzfeld hinter den Hauptknopf */
+@media (max-width: 1023px) { .spiel-blackjack .spiel-kopf .rtp { font-size: 11px; letter-spacing: -0.02em; white-space: nowrap; } }

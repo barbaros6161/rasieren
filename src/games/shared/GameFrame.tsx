@@ -121,7 +121,7 @@ export function GameFrame(p: FrameProps) {
   const [sheet, setSheet] = useState<'info' | 'fair' | null>(null)
   const auto = p.auto
   const autoMode = auto?.mode === 'auto'
-  const stake = p.stake?.value ?? p.totalStake ?? 0
+  const stake = p.totalStake ?? p.stake?.value ?? 0
 
   const starting = p.main.kind === 'bet' || autoMode
   const broke = starting && !auto?.running && !p.locked && stake > balance
